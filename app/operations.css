@@ -7,3 +7,4 @@
 .offer-card{display:flex;align-items:center;justify-content:space-between;gap:24px;border-color:#d6b978;background:linear-gradient(135deg,#fffdf7,#f4fbf8)}
 .offer-card h2{margin:.35rem 0}.offer-card small{display:block;margin-top:.75rem;color:#52606d}.modal textarea{width:100%;resize:vertical}
 @media(max-width:640px){.offer-card{align-items:stretch;flex-direction:column}.offer-card .primary{width:100%}}
+.billing-cycle{display:flex;justify-content:center;gap:4px;margin:18px 0}.billing-cycle button{min-height:44px;padding:9px 18px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:750}.billing-cycle button:first-child{border-radius:10px 0 0 10px}.billing-cycle button:last-child{border-radius:0 10px 10px 0}.billing-cycle button.active{background:var(--navy);color:#fff;border-color:var(--navy)}.billing-cycle small{display:block;font-size:10px}

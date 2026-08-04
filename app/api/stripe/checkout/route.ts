@@ -1,10 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
 import { createCheckoutSession } from "@/lib/stripe";
 import { NextResponse } from "next/server";
+import { getStripePrice, isBillingCycle, isPaidPlan } from "@/lib/billing/plans";
 
 /**
  * POST /api/stripe/checkout
- * Body: { priceId: string, successUrl?: string, cancelUrl?: string }
+ * Body: { plan: "pro" | "family", cycle: "monthly" | "annual" }
  *
  * Creates a Stripe Checkout Session for the authenticated user.
  * Respects Connect platform fee if STRIPE_PLATFORM_FEE_PERCENT is set.
@@ -20,21 +21,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await request.json();
-    const { priceId, successUrl, cancelUrl } = body as {
-      priceId: string;
-      successUrl?: string;
-      cancelUrl?: string;
-    };
-
-    if (!process.env.STRIPE_SECRET_KEY) return NextResponse.json({error:"Stripe credentials are not configured."},{status:503});
-    const prices={pro:process.env.STRIPE_PRO_MONTHLY_PRICE_ID||process.env.NEXT_PUBLIC_STRIPE_PRO_MONTHLY_PRICE_ID,family:process.env.STRIPE_FAMILY_MONTHLY_PRICE_ID||process.env.NEXT_PUBLIC_STRIPE_FAMILY_MONTHLY_PRICE_ID};
-    const plan=Object.entries(prices).find(([,id])=>id===priceId)?.[0] as "pro"|"family"|undefined;
-    if (!priceId || !plan) {
-      return NextResponse.json({ error: "priceId is required" }, { status: 400 });
+    const body = (await request.json()) as { plan?: unknown; cycle?: unknown };
+    if (!isPaidPlan(body.plan) || !isBillingCycle(body.cycle)) {
+      return NextResponse.json({ error: "Choose a valid plan and billing period." }, { status: 400 });
+    }
+    if (!process.env.STRIPE_SECRET_KEY) {
+      return NextResponse.json({ error: "Stripe credentials are not configured." }, { status: 503 });
+    }
+    const { priceId } = getStripePrice(body.plan, body.cycle);
+    if (!priceId) {
+      return NextResponse.json({ error: `${body.plan} ${body.cycle} checkout is not configured.` }, { status: 503 });
     }
 
-    const origin = request.headers.get("origin") ?? process.env.NEXT_PUBLIC_APP_URL ?? "";
+    const origin = process.env.NEXT_PUBLIC_APP_URL ?? new URL(request.url).origin;
 
     // Look up existing Stripe customer ID if stored
     const { data: profile } = await supabase
@@ -47,9 +46,9 @@ export async function POST(request: Request) {
       priceId,
       customerId: profile?.stripe_customer_id ?? undefined,
       userId: user.id,
-      successUrl: successUrl ?? `${origin}/dashboard?checkout=success`,
-      cancelUrl: cancelUrl ?? `${origin}/dashboard?checkout=canceled`,
-      plan,
+      successUrl: `${origin}/app?checkout=success`,
+      cancelUrl: `${origin}/app?checkout=canceled`,
+      plan: body.plan,
     });
 
     return NextResponse.json({ url: session.url });

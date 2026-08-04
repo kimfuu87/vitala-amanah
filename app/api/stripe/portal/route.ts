@@ -32,11 +32,14 @@ export async function POST(request: Request) {
       );
     }
 
-    const origin = request.headers.get("origin") ?? process.env.NEXT_PUBLIC_APP_URL ?? "";
+    if (!process.env.STRIPE_SECRET_KEY) {
+      return NextResponse.json({ error: "Stripe credentials are not configured." }, { status: 503 });
+    }
+    const origin = process.env.NEXT_PUBLIC_APP_URL ?? new URL(request.url).origin;
 
     const portalSession = await createPortalSession({
       customerId: profile.stripe_customer_id,
-      returnUrl: `${origin}/dashboard`,
+      returnUrl: `${origin}/app`,
     });
 
     return NextResponse.json({ url: portalSession.url });
