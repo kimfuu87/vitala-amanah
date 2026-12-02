@@ -1,0 +1,34 @@
+.continuity-panel { display: grid; gap: 1rem; }
+.continuity-panel h1, .continuity-panel h2, .continuity-panel h3, .continuity-panel p { margin-top: 0; }
+.continuity-panel > p, .continuity-list p { margin-bottom: 0; }
+.continuity-fields { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); }
+.continuity-field { display: grid; align-content: start; gap: .55rem; }
+.continuity-field label { display: grid; gap: .3rem; }
+.continuity-field label span, .continuity-choice small { color: var(--muted, #65748b); }
+.continuity-panel textarea { min-height: 7rem; resize: vertical; }
+.continuity-panel textarea, .continuity-panel input:not([type=checkbox]), .continuity-panel select {
+  width: 100%; padding: .65rem .75rem; border: 1px solid var(--line, #c9d5e5); border-radius: .6rem;
+  background: var(--surface, #fff); color: var(--ink, #101e36);
+}
+.continuity-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.continuity-actions a { display: inline-block; }
+.continuity-actions label { display: grid; gap: .25rem; }
+.continuity-actions input, .continuity-actions select { min-width: 110px; }
+.continuity-form, .continuity-contents { display: grid; gap: .75rem; }
+.continuity-form { padding: 1rem; border: 1px solid var(--line, #c9d5e5); border-radius: .75rem; }
+.continuity-form label { display: grid; gap: .3rem; }
+.continuity-form .continuity-choice { display: flex; align-items: flex-start; gap: .6rem; padding: .45rem 0; }
+.continuity-choice input[type=checkbox] { flex: 0 0 auto; margin-top: .25rem; }
+.continuity-choice span { display: grid; gap: .25rem; }
+.continuity-choice small, .continuity-contents article p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.continuity-contents article { padding: .7rem .9rem; border: 1px solid var(--line, #c9d5e5); border-radius: .7rem; }
+.continuity-contents article p { margin-bottom: .25rem; }
+.continuity-list { list-style: none; padding: 0; margin: 0; }
+.continuity-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; padding: .75rem 0; border-bottom: 1px solid var(--line, #c9d5e5); }
+.continuity-list li:last-child { border-bottom: 0; }
+.continuity-inbox { max-width: 850px; margin: 0 auto; padding: 1rem; }
+.continuity-inbox-header { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-bottom: 1rem; }
+@media (max-width: 540px) {
+  .continuity-list li { align-items: flex-start; }
+  .continuity-inbox { padding: .75rem; }
+}

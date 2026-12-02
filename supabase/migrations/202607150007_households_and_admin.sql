@@ -55,7 +55,7 @@ grant execute on function public.admin_dashboard_summary() to authenticated;
 insert into public.admin_roles(user_id,role) select id,'owner' from auth.users where lower(email)=lower('257437484+kimfuu87@users.noreply.github.com') on conflict(user_id) do nothing;
 -- Development bootstrap: if this project has exactly one real (non-demo) account, it is the project owner.
 insert into public.admin_roles(user_id,role)
-select min(id),'owner' from auth.users where lower(coalesce(email,''))<>'demo@vitala-amanah.app'
+select min(id::text)::uuid,'owner' from auth.users where lower(coalesce(email,''))<>'demo@vitala-amanah.app'
 having count(*)=1 on conflict(user_id) do nothing;
 comment on table public.household_members is 'Managed dependants may have owner-entered records. Adult accounts retain separate private ownership.';
 comment on table public.admin_roles is 'Administrative metadata access only; no access to user documents or owner-scoped records.';

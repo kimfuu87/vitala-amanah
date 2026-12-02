@@ -4,10 +4,14 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import PropertyModal from "./property-modal";
 import { FamilyPack, type FamilyPackRecord } from "./family-pack";
+import { OwnerContinuity, OfficialServices } from "./owner-continuity";
+import { ReviewDigest } from "./review-digest";
+import { readableSections, starterProgress } from "@/lib/continuity/pack";
+import { upcomingReviews, type Review } from "@/lib/continuity/reviews";
 import { VitalaGuide } from "./vitala-guide";
 import { ClaimsCentre, Documents, Professionals, type Claim, type DocumentRecord, type Professional } from "./operations";
 import { ReportsCentre } from "./reports-centre";
-import { FamilyAccess, FoundingTrial, PrivacyControls, type Grant, type Payment, type Privacy } from "./account-controls";
+import { FoundingTrial, PrivacyControls, type Payment, type Privacy } from "./account-controls";
 import { BillingPanel } from "./billing-panel";
 import { RetirementPlanner, type RetirementProfile } from "./retirement-planner";
 import { FamilyMembers, HouseholdSwitcher, type FamilyMember } from "./family-members";
@@ -15,8 +19,8 @@ import { SelectField } from "./select-field";
 
 type Asset = { id:string; name:string; category:string; value:number; liquidity:string; institution:string|null; notes:string|null; household_id?:string|null; family_member_id?:string|null; visibility?:string; address?:string; state?:string; property_type?:string; ownership_percentage?:number; joint_owner?:string; occupancy?:string; rental_income?:number; rental_manager?:string; rental_manager_contact?:string; tenancy_start?:string; tenancy_end?:string; tenancy_agreement_name?:string; tenancy_status?:string; loan_provider?:string; outstanding_loan?:number; monthly_instalment?:number; interest_rate?:number; loan_maturity?:string; maintenance_fee?:number; title_number?:string; tenure?:string; purchase_price?:number; purchase_date?:string };
 type Liability = { id:string; name:string; category:string; balance:number; lender:string|null; monthly_payment:number };
-type Policy = { id:string; provider:string; policy_type:string; masked_number:string|null; coverage:number; premium:number; renewal_date:string|null; status:string; claims_contact:string|null };
-type Contact = { id:string; name:string; relationship:string; role:string; phone:string|null; email:string|null; emergency_access:boolean };
+type Policy = { id:string; owner_id?: string; provider:string; policy_type:string; masked_number:string|null; coverage:number; premium:number; renewal_date:string|null; status:string; claims_contact:string|null };
+type Contact = { id:string; owner_id?: string; updated_at?:string; name:string; relationship:string; role:string; phone:string|null; email:string|null; emergency_access:boolean };
 type Legacy = { id:string; title:string; record_type:string; status:string; professional:string|null; review_date:string|null; notes:string|null };
 type Reminder = { id:string; title:string; due_date:string; category:string; completed:boolean };
 type Profile = { full_name:string|null; onboarding_complete:boolean; plan?:string; account_type?:string; household_id?:string|null; billing_cycle?:string; renewal_date?:string; grace_period_ends_at?:string; storage_used_bytes?:number; record_count?:number; stripe_customer_id?:string|null };
@@ -43,16 +47,16 @@ export default function Home(){
   const [contacts,setContacts]=useState<Contact[]>([]),[legacy,setLegacy]=useState<Legacy[]>([]),[reminders,setReminders]=useState<Reminder[]>([]),[retirementProfiles,setRetirementProfiles]=useState<(RetirementProfile&{profile_scope?:string;family_member_id?:string|null})[]>([]);
   const [familyPacks,setFamilyPacks]=useState<(FamilyPackRecord&{profile_scope?:string;family_member_id?:string|null})[]>([]);
   const [claims,setClaims]=useState<Claim[]>([]),[documents,setDocuments]=useState<DocumentRecord[]>([]),[professionals,setProfessionals]=useState<Professional[]>([]);
-  const [payments,setPayments]=useState<Payment[]>([]),[grants,setGrants]=useState<Grant[]>([]),[privacy,setPrivacy]=useState<Privacy|null>(null);
+  const [payments,setPayments]=useState<Payment[]>([]),[privacy,setPrivacy]=useState<Privacy|null>(null);
   const [familyMembers,setFamilyMembers]=useState<FamilyMember[]>([]);
   const [activeScope,setActiveScope]=useState("owner");
   const [loading,setLoading]=useState(true),[error,setError]=useState(""),[errorTitle,setErrorTitle]=useState("Database setup needed"),[modal,setModal]=useState<string|null>(null),[notice,setNotice]=useState("");
   const [editing,setEditing]=useState<Editing|null>(null);
   const [guideOpen,setGuideOpen]=useState(false);
   const load=useCallback(async()=>{ setLoading(true); setError(""); const names=["assets","liabilities","policies","contacts","legacy_records","reminders","retirement_profiles"] as const;
-    const result=await Promise.all([...names.map(n=>db.from(n).select("*").order("created_at" in {} ? "created_at":"id")),db.from("family_packs").select("*"),db.from("claims").select("*").is("deleted_at",null).order("created_at"),db.from("document_records").select("*").is("deleted_at",null).order("created_at"),db.from("professionals").select("*").is("deleted_at",null).order("created_at"),db.from("payment_records").select("*").order("created_at",{ascending:false}),db.from("access_grants").select("*").order("created_at",{ascending:false}),db.from("privacy_preferences").select("*").maybeSingle()]);
+    const result=await Promise.all([...names.map(n=>db.from(n).select("*").order("created_at" in {} ? "created_at":"id")),db.from("family_packs").select("*"),db.from("claims").select("*").is("deleted_at",null).order("created_at"),db.from("document_records").select("*").is("deleted_at",null).order("created_at"),db.from("professionals").select("*").is("deleted_at",null).order("created_at"),db.from("payment_records").select("*").order("created_at",{ascending:false}),db.from("privacy_preferences").select("*").maybeSingle()]);
     const failed=result.slice(0,8).find(r=>r.error); if(failed?.error){if(/jwt issued at future/i.test(failed.error.message)){const attempted=sessionStorage.getItem("vitala-jwt-clock-retry");setErrorTitle(attempted?"Secure session needs refreshing":"Synchronising secure session");setError(attempted?"Your browser and secure session are temporarily out of sync. Sign out and sign in again; your saved records are unaffected.":"The secure session is a few seconds ahead of the database clock. Vitala is refreshing it automatically…");setLoading(false);if(!attempted){sessionStorage.setItem("vitala-jwt-clock-retry",String(Date.now()));await db.auth.refreshSession();setTimeout(()=>location.reload(),5000)}return}setErrorTitle("Database setup needed");setError(`A core database module could not load (${failed.error.message}). Please refresh; if it continues, apply the latest migration.`);setLoading(false);return;}
-    setAssets((result[0].data||[]) as Asset[]);setLiabilities((result[1].data||[]) as Liability[]);setPolicies((result[2].data||[]) as Policy[]);setContacts((result[3].data||[]) as Contact[]);setLegacy((result[4].data||[]) as Legacy[]);setReminders((result[5].data||[]) as Reminder[]);setRetirementProfiles((result[6].data||[]) as RetirementProfile[]);setFamilyPacks((result[7].data||[]) as FamilyPackRecord[]);setClaims((result[8].data||[]) as Claim[]);setDocuments((result[9].data||[]) as DocumentRecord[]);setProfessionals((result[10].data||[]) as Professional[]);setPayments((result[11].data||[]) as Payment[]);setGrants((result[12].data||[]) as Grant[]);setPrivacy((result[13].data||null) as Privacy|null);
+    setAssets((result[0].data||[]) as Asset[]);setLiabilities((result[1].data||[]) as Liability[]);setPolicies((result[2].data||[]) as Policy[]);setContacts((result[3].data||[]) as Contact[]);setLegacy((result[4].data||[]) as Legacy[]);setReminders((result[5].data||[]) as Reminder[]);setRetirementProfiles((result[6].data||[]) as RetirementProfile[]);setFamilyPacks((result[7].data||[]) as FamilyPackRecord[]);setClaims((result[8].data||[]) as Claim[]);setDocuments((result[9].data||[]) as DocumentRecord[]);setProfessionals((result[10].data||[]) as Professional[]);setPayments((result[11].data||[]) as Payment[]);setPrivacy((result[12].data||null) as Privacy|null);
     const {data:members}=await db.from("household_members").select("*").is("deleted_at",null).order("created_at");setFamilyMembers((members||[]) as FamilyMember[]);sessionStorage.removeItem("vitala-jwt-clock-retry");setLoading(false);
   },[db]);
   useEffect(()=>{load();db.auth.getUser().then(async({data})=>{setAccount(data.user);if(data.user){const [{data:p},{data:admin}]=await Promise.all([db.from("profiles").select("*").eq("id",data.user.id).maybeSingle(),db.from("admin_roles").select("role").eq("user_id",data.user.id).maybeSingle()]);setIsAdmin(Boolean(admin));if(!p?.onboarding_complete||!p.full_name?.trim()){location.replace("/onboarding");return}setProfile(p as Profile)}});const {data:{subscription}}=db.auth.onAuthStateChange((_event,session)=>{setAccount(session?.user||null);if(!session?.user)setIsAdmin(false)});return()=>subscription.unsubscribe()},[load,db]);
@@ -63,9 +67,21 @@ export default function Home(){
   const inScope=useCallback((record:unknown)=>{const member=(record as {family_member_id?:string|null}).family_member_id||null;return activeScope==="owner"?!member:member===activeScope},[activeScope]);
   const activeAssets=assets.filter(inScope),activeLiabilities=liabilities.filter(inScope),activePolicies=policies.filter(inScope),activeContacts=contacts.filter(inScope),activeLegacy=legacy.filter(inScope),activeReminders=reminders.filter(inScope),activeClaims=claims.filter(inScope),activeDocuments=documents.filter(inScope);
   const retirement=retirementProfiles.find(r=>(r.profile_scope||"owner")===activeScope)||null;
-  const familyPack=familyPacks.find(r=>(r.profile_scope||"owner")===activeScope)||null;
+  const familyPack=familyPacks.find(r=>(r.profile_scope||"owner")===activeScope && (r as {owner_id?:string}).owner_id===account?.id)||null;
   const totals=useMemo(()=>({assets:activeAssets.reduce((a,x)=>a+Number(x.value),0),debts:activeLiabilities.reduce((a,x)=>a+Number(x.balance),0),coverage:activePolicies.reduce((a,x)=>a+Number(x.coverage),0)}),[activeAssets,activeLiabilities,activePolicies]);
-  const packProgress=Math.round((familyPack?.completed_sections?.length||0)/18*100);
+  const packProgress=starterProgress(readableSections(familyPack?.sections));
+  const reviews=upcomingReviews({policies:activePolicies,legacy:activeLegacy,pack:familyPack});
+  const navigateReview=(kind:Review["kind"])=>go(kind==="policy"?"protection":kind==="nomination"?"legacy":"familyPack");
+  const demo=account?.email==="demo@vitala-amanah.app";
+  const paid=profile?.plan==="pro"||profile?.plan==="family";
+  const suggestions={
+    emergency: activeContacts.filter(c=>c.owner_id===account?.id && c.emergency_access).slice(0,3)
+      .map(c=>[c.name,c.relationship,c.phone||c.email].filter(Boolean).join(" · ")).join("\n"),
+    documents: activeDocuments.filter(d=>(d as DocumentRecord & {owner_id?:string}).owner_id===account?.id && d.original_location).slice(0,4)
+      .map(d=>[d.name,d.original_location].join(" · ")).join("\n"),
+    protection: activePolicies.filter(p=>p.owner_id===account?.id).slice(0,4)
+      .map(p=>[p.provider,p.policy_type,p.claims_contact].filter(Boolean).join(" · ")).join("\n"),
+  };
   const score=(activeAssets.length?15:0)+(activeLiabilities.length?10:0)+(activePolicies.length?15:0)+(activeLegacy.some(l=>l.record_type.toLowerCase().includes("nomination")&&l.status!=="Needs review")?15:0)+(activeLegacy.some(l=>/hibah|will|wasiat|trust/i.test(l.record_type)&&l.status!=="Needs review")?15:0)+(activeContacts.some(c=>c.emergency_access)?10:0)+(packProgress>=75?10:0)+(retirement?10:0);
   const activeMember=familyMembers.find(m=>m.id===activeScope),activeName=activeMember?.display_name||profile?.full_name||account?.email?.split("@")[0]||"there";
   const familyManager=<FamilyMembers members={familyMembers} assets={assets} plan={profile?.plan||"free"} upgrade={()=>go("billing")} createHousehold={async name=>{const {data,error:e}=await db.rpc("create_family_household",{household_name:name});if(e){setNotice(`Could not create family workspace: ${e.message}`);return}setProfile(p=>p?{...p,household_id:data,account_type:"family"}:p);setNotice("Family workspace created.");await load()}} addMember={async data=>{if(!account||!profile?.household_id)return;const {error:e}=await db.from("household_members").insert({...data,household_id:profile.household_id,managed_by:account.id,role:"member",status:"active"});if(e){setNotice(e.message.includes("row-level security")?"Your current plan has reached its family-profile limit. Compare plans to add another person.":`Could not add family member: ${e.message}`);return}setNotice("Family member added. Choose them from the left menu to open their workspace.");await load()}} updateMember={async(id,data)=>{const {error:e}=await db.from("household_members").update(data).eq("id",id);if(e){setNotice(`Could not update access: ${e.message}`);return}setNotice("Family visibility updated.");await load()}} assignAsset={async(id,data)=>{const memberId=data.family_member_id as string|null|undefined;const member=familyMembers.find(m=>m.id===memberId);const payload={...data,household_id:(memberId||data.visibility==="household")?profile?.household_id:null};if(member?.user_id&&member.user_id!==account?.id){setNotice("A linked adult must manage their own private assets.");return}await update("assets",id,payload)}}/>;
@@ -78,19 +94,31 @@ export default function Home(){
     {menu&&<button className="backdrop" aria-label="Close navigation" onClick={()=>setMenu(false)}/>}<main>
       <header><button className="hamburger" onClick={()=>setMenu(!menu)} aria-label={menu?"Close navigation":"Open navigation"} aria-expanded={menu}>☰</button><div className="mobile-brand">Vitala Amanah</div><div className="header-actions"><button className="text-button" onClick={()=>setNotice("Bahasa Melayu content is being prepared; English remains selected.")}>EN / BM</button>{account?<button className="avatar" aria-label="Account profile" title={account.email}>{account.email?.slice(0,2).toUpperCase()}</button>:<a className="header-login" href="/login">Sign in</a>}</div></header>
       <div className="content">{notice&&<div className="toast" role="status">✓ {notice}</div>}{error&&<div className="error"><b>{errorTitle}</b><span>{error}</span></div>}{loading?<Loading/>:<>
-        {view==="home"&&<Dashboard name={activeName} totals={totals} score={score} packProgress={packProgress} contacts={activeContacts} policies={activePolicies} legacy={activeLegacy} reminders={activeReminders} assets={activeAssets} go={go} add={()=>setModal("asset")}/>}
+        {view==="home"&&<><Dashboard name={activeName} totals={totals} score={score} packProgress={packProgress} contacts={activeContacts} policies={activePolicies} legacy={activeLegacy} reminders={activeReminders} assets={activeAssets} go={go} add={()=>setModal("asset")}/>{reviews.length>0&&<ReviewDigest reviews={reviews} navigate={navigateReview} calendar={paid}/>}</>}
         {view==="wealth"&&<Wealth assets={activeAssets} liabilities={activeLiabilities} totals={totals} add={setModal} edit={setEditing} remove={remove}/>}
         {view==="protection"&&<Protection policies={activePolicies} add={()=>setModal("policy")} edit={setEditing} remove={remove}/>}
         {view==="legacy"&&<LegacyView records={activeLegacy} add={()=>setModal("legacy")} edit={setEditing} remove={remove}/>}
         {view==="retirement"&&<RetirementPlanner profile={retirement} save={async(v)=>{if(retirement)await db.from("retirement_profiles").update(v).eq("id",retirement.id);else await save("retirement_profiles",{...v,profile_scope:activeScope});setNotice("Retirement assumptions updated.");await load()}} openReports={()=>go("reports")}/>}
-        {view==="family"&&<><Family contacts={activeContacts} assets={activeAssets} policies={activePolicies} add={()=>setModal("contact")} edit={setEditing} remove={remove}/><FamilyAccess contacts={activeContacts} grants={grants} save={async data=>{await save("access_grants",data)}} update={async(id,data)=>{await db.from("access_grants").update(data).eq("id",id);setNotice("Family access updated.");await load()}}/></>}
-        {view==="familyPack"&&<FamilyPack record={familyPack} save={async draft=>{if(!account)return;const scoped=activeScope==="owner"?{}:{family_member_id:activeScope,household_id:profile?.household_id,visibility:"private"};const payload={owner_id:account.id,profile_scope:activeScope,...scoped,sections:draft.sections,completed_sections:draft.completed_sections,status:draft.completed_sections.length>=14?"ready":"draft"};const {error:e}=await db.from("family_packs").upsert(payload as never,{onConflict:"owner_id,profile_scope"});if(e){setNotice(`Could not save Family Pack: ${e.message}`);return}setNotice("Family Pack saved.");await load()}} preview={()=>window.print()}/>} 
-        {view==="claims"&&<ClaimsCentre records={activeClaims} save={save} update={update} remove={remove}/>}
+        {view==="family"&&<><Family contacts={activeContacts} assets={activeAssets} policies={activePolicies} add={()=>setModal("contact")} edit={setEditing} remove={remove}/>
+          <section className="panel continuity-panel"><h2>Share a Family Pack</h2><p>Choose what a trusted person can see and check whether they have opened it.</p><div className="continuity-actions"><button className="primary" onClick={()=>go("familyPack")}>Open Family Pack</button><a className="secondary" href="/shared">Shared with me</a></div></section></>}
+        {view==="familyPack"&&<FamilyPack key={activeScope} record={familyPack} scope={activeScope} demo={demo} suggestions={suggestions}
+          billing={()=>go("billing")} save={async draft=>{
+            if(!account)throw new Error("Sign in to save the Family Pack.");
+            const scoped=activeScope==="owner"?{}:{family_member_id:activeScope,household_id:profile?.household_id,visibility:"private"};
+            const payload={owner_id:account.id,profile_scope:activeScope,...scoped,sections:draft.sections,
+              completed_sections:draft.completed_sections,status:starterProgress(readableSections(draft.sections))===100?"ready":"draft",
+              ...(draft.last_reviewed_at?{last_reviewed_at:draft.last_reviewed_at}:{})};
+            const {data,error}=await db.from("family_packs").upsert(payload as never,{onConflict:"owner_id,profile_scope"}).select("*").single();
+            if(error)throw new Error("Your Family Pack could not be saved. Please try again.");
+            setFamilyPacks(packs=>[...packs.filter(pack=>pack.id!==data.id),data]);
+          }}/>}
+        {view==="claims"&&<><ClaimsCentre records={activeClaims} save={save} update={update} remove={remove}/>
+          {!demo&&<OwnerContinuity key={activeScope} scope={activeScope} sections={{}} billing={()=>go("billing")} tasksOnly/>}<OfficialServices/></>}
         {view==="documents"&&<Documents records={activeDocuments} save={save} update={update} remove={remove}/>}
         {view==="professionals"&&<Professionals records={professionals} save={save} update={update} remove={remove}/>}
         {view==="guide"&&<VitalaGuide embedded navigate={destination=>go(destination)} facts={{score,assets:activeAssets.length,liabilities:activeLiabilities.length,policies:activePolicies.length,trusted:activeContacts.filter(c=>c.emergency_access).length,legacy:activeLegacy.length,packProgress,retirementAge:retirement?.retirement_age}}/>}
-        {view==="reports"&&<ReportsCentre/>}
-        {view==="reminders"&&<Reminders records={activeReminders} add={()=>setModal("reminder")} edit={setEditing} toggle={async(r)=>{await db.from("reminders").update({completed:!r.completed}).eq("id",r.id);await load()}} remove={remove}/>}
+        {view==="reports"&&<ReportsCentre key={activeScope} scope={activeScope} pack={readableSections(familyPack?.sections)} paid={paid}/>}
+        {view==="reminders"&&<><ReviewDigest reviews={reviews} navigate={navigateReview} calendar={paid}/><Reminders records={activeReminders} add={()=>setModal("reminder")} edit={setEditing} toggle={async(r)=>{await db.from("reminders").update({completed:!r.completed}).eq("id",r.id);await load()}} remove={remove}/></>}
         {view==="billing"&&<><FoundingTrial/><BillingPanel profile={{...profile,record_count:assets.length+liabilities.length+policies.length+contacts.length+legacy.length+documents.length}} payments={payments}/></>}
         {view==="settings"&&<>{familyManager}<PrivacyControls privacy={privacy} save={async data=>{if(!account)return;await db.from("privacy_preferences").upsert({...data,owner_id:account.id,updated_at:new Date().toISOString()});setNotice("Privacy preferences saved.");await load()}} request={async type=>{if(!account)return;const recovery=type==="deletion"?new Date(Date.now()+30*86400000).toISOString():null;await db.from("account_requests").insert({owner_id:account.id,request_type:type,recovery_until:recovery});if(type==="deletion")await db.from("privacy_preferences").upsert({owner_id:account.id,deletion_requested_at:new Date().toISOString(),deletion_cancel_until:recovery});if(type==="deletion_cancel")await db.from("privacy_preferences").upsert({owner_id:account.id,deletion_requested_at:null,deletion_cancel_until:null});setNotice(type==="export"?"Account export requested.":type==="deletion"?"Deletion requested. You have 30 days to cancel.":"Deletion request cancelled.");await load()}}/></>}
       </>}</div>

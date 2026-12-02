@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
-import { createCheckoutSession } from "@/lib/stripe";
+import { createCheckoutSession, stripe, stripeAccountOptions } from "@/lib/stripe";
 import { NextResponse } from "next/server";
-import { getStripePrice, isBillingCycle, isPaidPlan } from "@/lib/billing/plans";
+import { billingOffers, getCheckoutPrice, isBillingCycle, isPaidPlan } from "@/lib/billing/plans";
 
 /**
  * POST /api/stripe/checkout
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
       data: { user },
     } = await supabase.auth.getUser();
 
-    if (!user) {
+    if (!user || !user.email_confirmed_at || user.email === "demo@vitala-amanah.app" || user.email === process.env.DEMO_ACCOUNT_EMAIL) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -25,27 +25,30 @@ export async function POST(request: Request) {
     if (!isPaidPlan(body.plan) || !isBillingCycle(body.cycle)) {
       return NextResponse.json({ error: "Choose a valid plan and billing period." }, { status: 400 });
     }
-    if (!process.env.STRIPE_SECRET_KEY) {
-      return NextResponse.json({ error: "Stripe credentials are not configured." }, { status: 503 });
+    const { priceId, amountSen } = getCheckoutPrice(body.plan, body.cycle);
+    if (!billingOffers()[body.plan][body.cycle].enabled || !priceId) {
+      return NextResponse.json({ error: "Online checkout is not available yet." }, { status: 503 });
     }
-    const { priceId } = getStripePrice(body.plan, body.cycle);
-    if (!priceId) {
-      return NextResponse.json({ error: `${body.plan} ${body.cycle} checkout is not configured.` }, { status: 503 });
-    }
-
     const origin = process.env.NEXT_PUBLIC_APP_URL ?? new URL(request.url).origin;
-
-    // Look up existing Stripe customer ID if stored
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("stripe_customer_id")
-      .eq("id", user.id)
-      .single();
+    const [{ data: profile, error: profileError }, { data: existing, error: subscriptionError }, stripePrice] = await Promise.all([
+      supabase.from("profiles").select("stripe_customer_id").eq("id", user.id).single(),
+      supabase.from("subscriptions").select("id").eq("owner_id", user.id)
+        .not("stripe_customer_id", "is", null).in("status", ["active", "trialing", "past_due", "incomplete", "unpaid", "paused"]).limit(1),
+      stripe.prices.retrieve(priceId, stripeAccountOptions()),
+    ]);
+    if (profileError || subscriptionError) return NextResponse.json({ error: "Your current billing details could not be checked." }, { status: 503 });
+    if (existing?.length) return NextResponse.json({ error: "Open Manage subscription to change your current plan." }, { status: 409 });
+    const interval = body.cycle === "annual" ? "year" : "month";
+    if (!stripePrice.active || stripePrice.currency !== "myr" || stripePrice.unit_amount !== amountSen ||
+        stripePrice.recurring?.interval !== interval || stripePrice.recurring.interval_count !== 1) {
+      return NextResponse.json({ error: "The checkout price needs verification before it can be charged." }, { status: 503 });
+    }
 
     const session = await createCheckoutSession({
       priceId,
       customerId: profile?.stripe_customer_id ?? undefined,
       userId: user.id,
+      email: user.email,
       successUrl: `${origin}/app?checkout=success`,
       cancelUrl: `${origin}/app?checkout=canceled`,
       plan: body.plan,

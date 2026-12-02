@@ -1,111 +1,66 @@
 import { resolvePlanFromPrice } from "@/lib/billing/plans";
-import { constructWebhookEvent } from "@/lib/stripe";
+import { constructWebhookEvent, stripe, stripeAccountOptions } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 
-export async function POST(request: Request) {
-  const payload = await request.text();
-  const signature = request.headers.get("stripe-signature");
-  if (!signature || !process.env.STRIPE_WEBHOOK_SECRET) {
-    return NextResponse.json({ error: "Webhook is not configured." }, { status: 503 });
-  }
+const subscriptionEvents = new Set(["customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"]);
 
+function stripeId(value: string | { id: string } | null) {
+  return typeof value === "string" ? value : value?.id;
+}
+
+export async function POST(request: Request) {
+  const signature = request.headers.get("stripe-signature");
+  if (!process.env.STRIPE_WEBHOOK_SECRET) return Response.json({ error: "Webhook is unavailable." }, { status: 503 });
+  if (!signature) return Response.json({ error: "Missing signature." }, { status: 400 });
   let event: Stripe.Event;
   try {
-    event = constructWebhookEvent(payload, signature);
-  } catch (error) {
-    console.error("[stripe/webhooks] signature verification failed", error);
-    return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
+    event = constructWebhookEvent(await request.text(), signature);
+  } catch {
+    return Response.json({ error: "Invalid signature." }, { status: 400 });
   }
 
-  const supabase = createAdminClient();
   try {
-    const { error: eventError } = await supabase.from("payment_webhook_events").insert({
-      id: event.id,
-      provider: "stripe",
-      event_type: event.type,
+    let info: Record<string, unknown>;
+    if (subscriptionEvents.has(event.type)) {
+      const original = event.data.object as Stripe.Subscription;
+      const current = event.type === "customer.subscription.deleted"
+        ? original
+        : await stripe.subscriptions.retrieve(original.id, stripeAccountOptions());
+      const priceId = current.items.data[0]?.price.id;
+      const plan = priceId && resolvePlanFromPrice(priceId);
+      if (!plan || !current.metadata.userId) return Response.json({ received: true, ignored: true });
+      info = {
+        id: current.id, userId: current.metadata.userId, customer: stripeId(current.customer),
+        status: event.type === "customer.subscription.deleted" ? "canceled" : current.status,
+        periodEnd: new Date(current.current_period_end * 1000).toISOString(),
+        priceId, plan: plan.plan, cycle: plan.cycle, cancelAtEnd: current.cancel_at_period_end,
+      };
+    } else if (event.type === "checkout.session.completed") {
+      const session = event.data.object;
+      if (session.mode !== "subscription" || !session.metadata?.userId) return Response.json({ received: true, ignored: true });
+      info = { userId: session.metadata.userId, customer: stripeId(session.customer) };
+    } else if (event.type === "invoice.payment_failed" || event.type === "invoice.payment_succeeded") {
+      const invoice = event.data.object;
+      const id = stripeId(invoice.subscription);
+      if (!id) return Response.json({ received: true, ignored: true });
+      const subscription = await stripe.subscriptions.retrieve(id, stripeAccountOptions());
+      if (!subscription.metadata.userId) return Response.json({ received: true, ignored: true });
+      info = {
+        id: invoice.id, userId: subscription.metadata.userId, customer: stripeId(invoice.customer),
+        amount: event.type === "invoice.payment_succeeded" ? invoice.amount_paid : invoice.amount_due,
+        currency: invoice.currency.toUpperCase(), receipt: invoice.hosted_invoice_url,
+      };
+    } else return Response.json({ received: true, ignored: true });
+
+    const db = createAdminClient();
+    const { data, error } = await db.rpc("apply_vitala_stripe_event", {
+      event_id: event.id, event_kind: event.type, event_at: new Date(event.created * 1000).toISOString(), info,
     });
-    if (eventError?.code === "23505") return NextResponse.json({ received: true, duplicate: true });
-    if (eventError) throw eventError;
-
-    switch (event.type) {
-      case "checkout.session.completed": {
-        const session = event.data.object as Stripe.Checkout.Session;
-        const userId = session.metadata?.userId;
-        if (!userId) throw new Error("Checkout session is missing user metadata");
-        if (session.customer) {
-          const { error } = await supabase.from("profiles").update({ stripe_customer_id: String(session.customer) }).eq("id", userId);
-          if (error) throw error;
-        }
-        break;
-      }
-      case "customer.subscription.created":
-      case "customer.subscription.updated": {
-        const subscription = event.data.object as Stripe.Subscription;
-        const userId = subscription.metadata?.userId;
-        const priceId = subscription.items.data[0]?.price.id;
-        const selection = priceId ? resolvePlanFromPrice(priceId) : null;
-        if (!userId || !selection) throw new Error(`Subscription metadata or price is invalid: ${priceId ?? "missing"}`);
-        const periodEnd = new Date(subscription.current_period_end * 1000);
-        const entitled = subscription.status === "active" || subscription.status === "trialing";
-        const { error: subscriptionError } = await supabase.from("subscriptions").upsert({
-          id: subscription.id,
-          owner_id: userId,
-          stripe_customer_id: String(subscription.customer),
-          status: subscription.status,
-          plan: selection.plan,
-          billing_cycle: selection.cycle,
-          price_id: priceId,
-          current_period_end: periodEnd.toISOString(),
-          cancel_at_period_end: subscription.cancel_at_period_end,
-          updated_at: new Date().toISOString(),
-        });
-        if (subscriptionError) throw subscriptionError;
-        const { error: profileError } = await supabase.from("profiles").update({
-          plan: entitled ? selection.plan : "free",
-          billing_cycle: selection.cycle,
-          renewal_date: periodEnd.toISOString().slice(0, 10),
-          ...(entitled ? { grace_period_ends_at: null } : {}),
-        }).eq("id", userId);
-        if (profileError) throw profileError;
-        break;
-      }
-      case "customer.subscription.deleted": {
-        const subscription = event.data.object as Stripe.Subscription;
-        const graceEnd = new Date(Date.now() + 30 * 86_400_000).toISOString();
-        const { error } = await supabase.from("subscriptions").update({ status: "canceled", grace_period_ends_at: graceEnd, updated_at: new Date().toISOString() }).eq("id", subscription.id);
-        if (error) throw error;
-        await supabase.from("profiles").update({ grace_period_ends_at: graceEnd }).eq("stripe_customer_id", String(subscription.customer));
-        break;
-      }
-      case "invoice.payment_failed":
-      case "invoice.payment_succeeded": {
-        const invoice = event.data.object as Stripe.Invoice;
-        const { data: profile, error: profileLookupError } = await supabase.from("profiles").select("id").eq("stripe_customer_id", String(invoice.customer)).maybeSingle();
-        if (profileLookupError) throw profileLookupError;
-        if (!profile?.id) break;
-        const paid = event.type === "invoice.payment_succeeded";
-        const { error } = await supabase.from("payment_records").upsert({
-          owner_id: profile.id,
-          provider: "stripe",
-          external_reference: invoice.id,
-          amount_sen: paid ? invoice.amount_paid : invoice.amount_due,
-          currency: invoice.currency.toUpperCase(),
-          status: paid ? "paid" : "failed",
-          receipt_url: invoice.hosted_invoice_url,
-          paid_at: paid ? new Date().toISOString() : null,
-        }, { onConflict: "provider,external_reference" });
-        if (error) throw error;
-        await supabase.from("profiles").update({ grace_period_ends_at: paid ? null : new Date(Date.now() + 30 * 86_400_000).toISOString() }).eq("id", profile.id);
-        break;
-      }
-    }
+    if (error) throw error;
+    return Response.json({ received: true, duplicate: data === false });
   } catch (error) {
-    console.error(`[stripe/webhooks] failed to process ${event.type}`, error);
-    await supabase.from("payment_webhook_events").delete().eq("id", event.id);
-    return NextResponse.json({ error: "Webhook processing failed" }, { status: 500 });
+    console.error("[stripe/webhooks]", event.type, error instanceof Error ? error.message : "database failure");
+    return Response.json({ error: "Payment processing could not complete." }, { status: 500 });
   }
-
-  return NextResponse.json({ received: true });
 }
