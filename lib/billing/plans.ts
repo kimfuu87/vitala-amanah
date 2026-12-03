@@ -53,7 +53,7 @@ export function getCheckoutPrice(plan: PaidPlan, cycle: BillingCycle) {
 }
 
 export function billingOffers() {
-  const ready = Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET && process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const ready = Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET && process.env.AUTH_SECRET);
   const quote = (plan: PaidPlan, cycle: BillingCycle) => {
     const { priceId, amountSen, founding } = getCheckoutPrice(plan,cycle);
     return { amountSen, founding, enabled: ready && Boolean(priceId) };

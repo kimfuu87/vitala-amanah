@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vitala-amanah",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-03",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {"binding":"ASSETS", "directory":".open-next/assets"},
+  "triggers": {"crons":["15 1 * * *"]},
+  "vars": {"AUTH_TRUST_HOST":"true"},
+  "d1_databases": [{
+    "binding":"AMANAH_DB",
+    "database_name":"vitala-amanah",
+    "migrations_dir":"d1/migrations"
+  }]
+}

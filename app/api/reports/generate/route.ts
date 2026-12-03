@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/d1/server";
 import { packFields, readableSections, writePackLines } from "@/lib/continuity/pack";
 
 export const runtime = "nodejs";

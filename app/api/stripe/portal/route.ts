@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/d1/server";
 import { createPortalSession } from "@/lib/stripe";
 import { NextResponse } from "next/server";
 

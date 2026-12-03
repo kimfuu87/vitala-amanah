@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/d1/server";
 
 export async function POST(request: Request) {
   const headers = { "Cache-Control": "private, no-store" };

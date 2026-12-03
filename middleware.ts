@@ -1,12 +1,16 @@
-import { type NextRequest } from "next/server";
-import { updateSession } from "@/lib/supabase/middleware";
+import { auth } from "@/auth";
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 
-export async function middleware(request: NextRequest) {
-  return await updateSession(request);
+function signInRedirect(request: NextRequest) {
+  const url = new URL("/login", request.url);
+  url.searchParams.set("next", request.nextUrl.pathname === "/admin" ? "/admin" : "/app");
+  return NextResponse.redirect(url);
 }
 
-export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
-  ],
-};
+const authenticated = auth(request => request.auth?.user?.id ? NextResponse.next() : signInRedirect(request));
+export default function middleware(...args: Parameters<typeof authenticated>) {
+  return process.env.AUTH_SECRET ? authenticated(...args) : signInRedirect(args[0]);
+}
+
+export const config = { matcher: ["/app/:path*", "/admin/:path*", "/onboarding/:path*"] };

@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/d1/server";
 import { createCheckoutSession, stripe, stripeAccountOptions } from "@/lib/stripe";
 import { NextResponse } from "next/server";
 import { billingOffers, getCheckoutPrice, isBillingCycle, isPaidPlan } from "@/lib/billing/plans";

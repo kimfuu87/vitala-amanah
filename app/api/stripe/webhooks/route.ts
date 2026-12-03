@@ -1,6 +1,6 @@
 import { resolvePlanFromPrice } from "@/lib/billing/plans";
 import { constructWebhookEvent, stripe, stripeAccountOptions } from "@/lib/stripe";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient } from "@/lib/d1/server";
 import type Stripe from "stripe";
 
 const subscriptionEvents = new Set(["customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"]);

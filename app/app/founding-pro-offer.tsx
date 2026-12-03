@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/d1/browser";
 
 type Availability = { capacity: number; remaining: number };
 type Trial = { ends_at: string; ends_on: string; plan: "pro" | "family"; status: string };

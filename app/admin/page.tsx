@@ -2,7 +2,7 @@
 
 import { ThemeSwitch } from "../appearance";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/d1/browser";
 
 type Metrics={users:number;new_users_30d:number;free_users:number;pro_users:number;family_users:number;active_subscriptions:number;mrr_sen:number;collected_sen:number;failed_payments:number;failed_amount_sen:number;active_trials:number;trials_expiring_14d:number;storage_bytes:number;records:number;reports_generated:number;feedback_received:number;open_requests:number;professional_applications:number};
 type UserRow={id:string;email:string;full_name?:string;plan:string;billing_cycle:string;account_type:string;created_at:string;last_sign_in_at?:string;email_verified:boolean;renewal_date?:string;grace_period_ends_at?:string;storage_used_bytes:number;record_count:number;household_members:number;payments:number;paid_sen:number;subscription_status?:string};

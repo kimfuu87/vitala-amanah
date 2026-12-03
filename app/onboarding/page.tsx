@@ -3,7 +3,7 @@
 import { ArrowLeft, ArrowRight, ChartNoAxesCombined, FolderHeart, Landmark, UserRound, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient } from "@/lib/d1/browser";
 import { ThemeSwitch } from "../appearance";
 import { Brand } from "../brand";
 
