@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { ThemeSwitch } from "../appearance";
+import { Brand } from "../brand";
 import { useCallback, useEffect, useState } from "react";
 import { continuity, type SharedPack } from "@/lib/continuity/client";
 import { checklistTemplates } from "@/lib/continuity/pack";
@@ -81,8 +83,8 @@ export default function SharedWithMe() {
   }
 
   return <main className="continuity-inbox">
-    <header className="continuity-inbox-header"><Link href="/" className="public-logo"><span>VA</span> Vitala Amanah</Link>
-      {signedIn && <Link className="secondary" href="/app">My organiser</Link>}</header>
+    <header className="continuity-inbox-header appearance-header"><Brand /><div className="workspace-header-tools"><ThemeSwitch />
+      {signedIn && <Link className="secondary" href="/app">My organiser</Link>}</div></header>
     <section className="panel continuity-panel">
       <h1>Shared with me</h1>
       <p>Open a Family Pack someone has chosen to share with you.</p>

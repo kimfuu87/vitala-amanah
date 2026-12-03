@@ -1,4 +1,8 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/newsreader";
+import { AppearanceProvider } from "./appearance";
+import { appearanceScript } from "@/lib/appearance-script";
 import "./globals.css";
 import "./continuity.css";
 import "./auth.css";
@@ -8,6 +12,7 @@ import "./public.css";
 import "./family-pack.css";
 import "./vitala-guide.css";
 import "./operations.css";
+import "./refresh.css";
 
 export const metadata: Metadata = {
   title: "Vitala Amanah | Life, wealth and legacy",
@@ -21,7 +26,8 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body>{children}</body>
+      <head><script dangerouslySetInnerHTML={{ __html: appearanceScript }} /></head>
+      <body><AppearanceProvider>{children}</AppearanceProvider></body>
     </html>
   );
 }

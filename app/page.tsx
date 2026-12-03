@@ -1,33 +1,80 @@
 import Link from "next/link";
+import { ArrowRight, ArrowUpRight, Check, ClipboardCheck, FileCheck2, FolderHeart, Landmark, ShieldCheck, Users } from "lucide-react";
 import { billingOffers } from "@/lib/billing/plans";
 import { PublicFoundingProOffer } from "./app/founding-pro-offer";
+import { ThemeSwitch } from "./appearance";
+import { Brand } from "./brand";
+import { PricingPreview } from "./pricing-preview";
 
 export const dynamic = "force-dynamic";
 
-const features=[
-  ["Wealth","Record property, savings, investments, businesses and liabilities in one practical register."],
-  ["Protection","Organise insurance and takaful coverage, renewal dates, claims contacts and nomination facts."],
-  ["Legacy","Keep hibah, nomination and legacy documents clearly separated with review reminders."],
-  ["Family","Prepare a Family Pack and choose which sections each trusted person can read."],
-  ["Retirement","Explore editable Malaysian retirement assumptions and understand possible shortfalls."],
-  ["Documents","Track important document metadata and expiry dates while sensitive uploads remain disabled for review."]
-];
-const plans=[
-  {name:"Free",price:"RM0",tag:"Individual",items:["10 asset and liability records","Printable Family Pack","2 trusted contact entries","Links to official services"]},
-  {name:"Pro",price:"RM19.90",tag:"Most popular",items:["Full individual organiser","1 managed family profile","Policy and nomination reminders","Professional review PDF"]},
-  {name:"Family",price:"RM39.90",tag:"Best for households",items:["Private accounts for recipients","Up to 5 managed dependants","Verified sharing and revocation","Shared checklists and handover test"]}
+const features = [
+  { icon: Landmark, title: "Know where everything is", text: "Organise assets, debts, policies and key contacts. Record where the originals are kept." },
+  { icon: FolderHeart, title: "Prepare a Family Pack", text: "Put the first calls, document locations and practical instructions together in one pack." },
+  { icon: Users, title: "Share with the right people", text: "Choose which sections each trusted person can open, and revoke access when you need to." },
 ];
 
-export default function PublicHome(){const offers=billingOffers(); return <main className="public-site">
-  <header className="public-header"><Link className="public-logo" href="/"><span>VA</span>Vitala Amanah</Link><nav><a href="#how">How it works</a><a href="#features">Features</a><a href="#security">Security</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav><div className="public-actions"><Link className="text-link" href="/login">Sign In</Link><Link className="public-primary" href="/login?mode=signup">Start Free</Link></div></header>
-  <section className="public-hero"><div><span className="public-kicker">YOUR LIFE, WEALTH AND LEGACY—ORGANISED SECURELY</span><h1>Give your family<br/><em>clarity, not questions.</em></h1><p>Vitala Amanah is a Malaysian-first command centre for organising wealth, protection, retirement and essential family information.</p><div className="hero-actions"><Link className="public-primary large" href="/login?mode=signup">Start Free</Link><Link className="public-secondary large" href="/demo">Try the handover demo</Link></div><small>No card required · Fictional demo workspace</small></div><div className="vault-visual" aria-label="Illustration of an organised family plan"><div className="vault-glow"/><article><span>Family readiness</span><strong>85</strong><small>Clear next steps</small></article><article><span>Estimated net worth</span><strong>RM697k</strong><small>Assets less liabilities</small></article><article><span>Emergency pack</span><strong>Ready</strong><small>Redacted by default</small></article></div></section>
-  <PublicFoundingProOffer />
-  <section className="trust-strip"><span>Built for Malaysian families</span><span>Clear regulated disclaimers</span><span>Private-by-design roadmap</span><span>No secret-value storage</span></section>
-  <section id="how" className="public-section"><div className="section-intro"><span className="public-kicker">HOW IT WORKS</span><h2>From scattered information to a family-ready plan</h2></div><div className="steps">{[["01","Record","Add assets, liabilities, policies and the people connected to them."],["02","Protect","Track renewals, missing information and documents requiring review."],["03","Share","Choose the exact redacted information a trusted person may access."],["04","Prepare","Keep an emergency pack and annual family review up to date."]].map(x=><article key={x[0]}><span>{x[0]}</span><h3>{x[1]}</h3><p>{x[2]}</p></article>)}</div></section>
-  <section id="features" className="public-section tint"><div className="section-intro"><span className="public-kicker">ONE CALM FAMILY SYSTEM</span><h2>See what you own, what protects you and what still needs attention</h2></div><div className="feature-grid">{features.map(([title,copy])=><article key={title}><div className="feature-icon">◆</div><h3>{title}</h3><p>{copy}</p></article>)}</div></section>
-  <section id="security" className="security-section"><div><span className="public-kicker light">SECURITY & PRIVACY</span><h2>Trust starts with accurate claims.</h2><p>We use managed Supabase authentication, server-enforced sessions and database access rules. We do not claim zero-knowledge or end-to-end document encryption.</p><Link className="champagne-link" href="/login">Explore the safe demo</Link></div><ul><li><b>Public demo separation</b><span>Fictional records are clearly labelled and separated from real accounts.</span></li><li><b>Sensitive uploads disabled</b><span>Real document contents stay unavailable until client encryption passes independent review.</span></li><li><b>Redacted by default</b><span>Owners choose what the Family Pack contains. The organiser tracks locations of originals.</span></li><li><b>Clear audit direction</b><span>Owners can review when invitations were accepted and when their pack was opened.</span></li></ul></section>
-  <section id="pricing" className="public-section"><div className="section-intro"><h2>Plans for individuals and families</h2><p>Annual plans from RM{offers.pro.annual.amountSen/100} for Pro and RM{offers.family.annual.amountSen/100} for Family.</p></div><div className="pricing-grid">{plans.map(p=><article key={p.name} className={p.name==="Pro"?"popular":""}><span className="plan-tag">{p.tag}</span><h3>{p.name}</h3><strong>{p.price}</strong><small>{p.name==="Free"?"forever":"per month"}</small><ul>{p.items.map(i=><li key={i}>✓ {i}</li>)}</ul><Link className={p.name==="Free"?"public-secondary":"public-primary"} href="/login?mode=signup">{p.name==="Free"?"Start Free":`Choose ${p.name}`}</Link></article>)}</div><p className="pricing-note">Assisted setup is available by request at RM149 per session.</p></section>
-  <section id="faq" className="public-section tint"><div className="section-intro"><span className="public-kicker">FREQUENTLY ASKED</span><h2>Practical answers before you begin</h2></div><div className="faq-grid">{[["Is Vitala Amanah a lawyer or financial adviser?","No. It organises your information and offers educational calculations and checklists. Seek qualified professional advice for legal, tax, financial and inheritance decisions."],["Can administrators read private documents?","Real document uploads are currently disabled. They will remain disabled until a reviewed client-encryption and recovery design can enforce the required privacy boundary."],["Is the demo real?","Every record shown in the handover demo is fictional."],["Does nomination decide ownership?","Not necessarily. The app keeps nomination, hibah, wills, trusts and distribution concepts separate and does not determine legal validity."],["Can I cancel a paid plan?","After a downgrade, you can still read your saved records and download your Family Pack. Family sharing resumes when the plan is reactivated."],["Where is my data hosted?","The current application uses Vercel and Supabase. Detailed retention, backup and residency disclosures must be completed before real sensitive-data launch."]].map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section>
-  <section id="contact" className="contact-section"><div><span className="public-kicker">READY TO GET ORGANISED?</span><h2>Start with one record today.</h2><p>Explore fictional data first, or create an account for your own workspace.</p></div><div className="hero-actions"><Link className="public-primary large" href="/login?mode=signup">Start Free</Link><a className="public-secondary large" href="mailto:hello@vitala-amanah.app">Contact</a></div></section>
-  <footer className="public-footer"><div><Link className="public-logo" href="/"><span>VA</span>Vitala Amanah</Link><p>Your life, wealth and legacy—organised securely.</p></div><div><b>Product</b><a href="#features">Features</a><a href="#security">Security</a><a href="#pricing">Pricing</a></div><div><b>Legal</b><a href="#faq">Privacy</a><a href="#faq">Terms</a><a href="#faq">AI Disclaimer</a><a href="#faq">Financial & Legal Disclaimer</a></div><div><b>Access</b><Link href="/login">Sign In</Link><Link href="/login">Explore Demo</Link><a href="mailto:hello@vitala-amanah.app">Contact</a></div><small>© 2026 Vitala Amanah. Organisational and educational platform only.</small></footer>
-  </main>}
+const faqs = [
+  ["What can I put in a Family Pack?", "Add the people to call, where originals are kept, and any first steps you want your family to follow. You can download it as a PDF."],
+  ["Can my family see all my records?", "Family plan invitations open only the sections you choose. You can check when a recipient opened a pack, set an expiry and revoke access."],
+  ["Can I upload original documents?", "The organiser records where originals are kept. Sensitive document uploads remain disabled."],
+  ["What happens if I downgrade?", "Your saved records remain available. You can download your Family Pack on Free. Sharing and paid features follow the current plan."],
+  ["Can I use this instead of a will?", "Vitala Amanah helps you organise information and prepare for a conversation with a qualified professional. Legal documents and advice come from those professionals."],
+];
+
+export default function PublicHome() {
+  return <main className="public-site marketing">
+    <header className="marketing-nav">
+      <div className="marketing-nav-inner"><Brand />
+        <nav aria-label="Main navigation"><a href="#features">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
+        <div className="marketing-actions"><ThemeSwitch /><Link className="text-link" href="/login">Sign in</Link>
+          <Link className="public-primary nav-signup" href="/login?mode=signup">Start free</Link></div>
+      </div>
+    </header>
+    <section className="marketing-hero marketing-section" aria-labelledby="marketing-title">
+      <div className="marketing-copy">
+        <span className="marketing-kicker"><span aria-hidden="true" /> A family organiser built for Malaysia</span>
+        <h1 id="marketing-title">Get organised.<br /><em>Make it easier for family.</em></h1>
+        <p>Keep your wealth records, protection details and family instructions in one place, so the people you trust know where to start.</p>
+        <div className="marketing-cta"><Link className="public-primary" href="/login?mode=signup">Start free <ArrowRight size={18} aria-hidden="true" /></Link>
+          <Link className="public-secondary" href="/demo">Explore the demo <ArrowUpRight size={17} aria-hidden="true" /></Link></div>
+        <div className="marketing-reassurance"><Check size={16} aria-hidden="true" />No card to get started <span aria-hidden="true">·</span> Free Family Pack PDF</div>
+      </div>
+      <div className="marketing-art" aria-label="Sample Family Pack showing two of three essentials ready">
+        <div className="marketing-art-pattern" aria-hidden="true" />
+        <div className="marketing-art-card" aria-hidden="true">
+          <div className="art-card-top"><span><FolderHeart size={23} strokeWidth={1.75} /></span><div><b>Your Family Pack</b><small>Three essentials to prepare</small></div></div>
+          <div className="art-progress"><strong>2 of 3</strong><span>ready</span></div>
+          <div className="art-track"><span /></div>
+          <div className="art-list"><span><Check size={15} /></span> Who to call first</div>
+          <div className="art-list"><span><Check size={15} /></span> Where to find originals</div>
+          <div className="art-list art-pending"><span /><span>First things to do</span></div>
+          <div className="art-card-bottom"><ShieldCheck size={18} /> <span>You choose what to share</span></div>
+        </div>
+      </div>
+    </section>
+    <PublicFoundingProOffer />
+    <section id="features" className="marketing-section marketing-features">
+      <div className="marketing-heading"><div><h2>Ready for everyday life<br /> and the unexpected</h2>
+        <p>Build your plan as you go, then share the essentials with family.</p></div></div>
+      <div className="marketing-feature-grid">{features.map(({icon: Icon,title,text}) => <article key={title}>
+        <span className="feature-icon"><Icon size={24} strokeWidth={1.7} aria-hidden="true" /></span><h3>{title}</h3><p>{text}</p></article>)}</div>
+    </section>
+    <section className="marketing-section marketing-safety" id="security">
+      <div><h2>Share only what’s needed.</h2><p>Your own records stay in your workspace. Family invitations are tied to the recipient’s email, and you can review access or revoke it at any time.</p></div>
+      <ul><li><ShieldCheck size={20} aria-hidden="true" /> Email-verified recipient access</li>
+        <li><FileCheck2 size={20} aria-hidden="true" /> Preview the sections you share</li>
+        <li><ClipboardCheck size={20} aria-hidden="true" /> See when a pack was opened</li></ul>
+    </section>
+    <PricingPreview offers={billingOffers()} />
+    <section id="faq" className="marketing-section marketing-faq">
+      <div><h2>Frequently asked<br />questions</h2><p>About your pack, privacy and access.</p></div>
+      <div>{faqs.map(([question,answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div>
+    </section>
+    <footer className="marketing-footer">
+      <div className="marketing-footer-inner"><div><Brand /><p>Your family organiser for wealth, protection and practical plans.</p></div>
+        <nav aria-label="Footer navigation"><Link href="/demo">Explore demo</Link><a href="#pricing">Pricing</a><a href="#security">Privacy and access</a>
+          <a href="mailto:hello@vitala-amanah.app">Contact</a></nav><small>© {new Date().getFullYear()} Vitala Amanah.</small></div>
+    </footer>
+  </main>;
+}
