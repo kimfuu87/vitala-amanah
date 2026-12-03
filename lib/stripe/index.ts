@@ -47,6 +47,7 @@ export async function createCheckoutSession({
   priceId,
   customerId,
   userId,
+  email,
   successUrl,
   cancelUrl,
   mode = "subscription",
@@ -55,6 +56,7 @@ export async function createCheckoutSession({
   priceId: string;
   customerId?: string;
   userId: string;
+  email?: string;
   successUrl: string;
   cancelUrl: string;
   mode?: "payment" | "subscription";
@@ -68,7 +70,7 @@ export async function createCheckoutSession({
     metadata: { userId, plan },
     ...(customerId
       ? { customer: customerId }
-      : { customer_creation: "always" }),
+      : { customer_email: email, ...(mode === "payment" ? { customer_creation: "always" as const } : {}) }),
 
     // Subscription platform fee
     ...(mode === "subscription" && PLATFORM_FEE_PERCENT > 0
@@ -86,7 +88,10 @@ export async function createCheckoutSession({
     // (handled in checkout route where we have the amount)
   };
 
-  return stripe.checkout.sessions.create(params, stripeAccountOptions());
+  return stripe.checkout.sessions.create(params, {
+    ...stripeAccountOptions(),
+    idempotencyKey: `checkout-${userId}-${priceId}-${Math.floor(Date.now() / 300_000)}`,
+  });
 }
 
 // ─── Billing portal ───────────────────────────────────────────────────────────

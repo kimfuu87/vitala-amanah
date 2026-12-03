@@ -10,7 +10,7 @@ export default function Onboarding(){
   const [accountType,setAccountType]=useState("individual"),[goal,setGoal]=useState("organise_assets"),[name,setName]=useState(""),[error,setError]=useState("");
   useEffect(()=>{db.auth.getUser().then(async({data})=>{if(!data.user)return;const suggested=String(data.user.user_metadata?.full_name||data.user.user_metadata?.name||"").trim();if(suggested)setName(suggested);const {data:p}=await db.from("profiles").select("full_name,onboarding_complete").eq("id",data.user.id).maybeSingle();if(p?.onboarding_complete&&p.full_name?.trim())router.replace("/app")})},[db,router]);
   async function submit(e:FormEvent){e.preventDefault();setError("");const {data:{user}}=await db.auth.getUser();if(!user)return router.replace("/login");
-    const {error:profileError}=await db.from("profiles").upsert({id:user.id,full_name:name,account_type:accountType,primary_goal:goal,plan:"free",onboarding_complete:true});
+    const {error:profileError}=await db.from("profiles").upsert({id:user.id,full_name:name,account_type:accountType,primary_goal:goal,onboarding_complete:true});
     if(profileError){setError(profileError.message);return}
     await db.from("retirement_profiles").insert({owner_id:user.id,is_demo:false,current_age:35,retirement_age:60,monthly_spending:5000,current_savings:0,monthly_contribution:0,annual_return:5,inflation:3});router.replace("/app");
   }
