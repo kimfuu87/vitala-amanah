@@ -10,6 +10,7 @@
   "d1_databases": [{
     "binding":"AMANAH_DB",
     "database_name":"vitala-amanah",
+    "database_id":"05e1efdd-dbbf-4179-b53c-391c2ee40b01",
     "migrations_dir":"d1/migrations"
   }]
 }
