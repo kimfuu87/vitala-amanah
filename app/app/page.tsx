@@ -11,8 +11,9 @@ import { upcomingReviews, type Review } from "@/lib/continuity/reviews";
 import { VitalaGuide } from "./vitala-guide";
 import { ClaimsCentre, Documents, Professionals, type Claim, type DocumentRecord, type Professional } from "./operations";
 import { ReportsCentre } from "./reports-centre";
-import { FoundingTrial, PrivacyControls, type Payment, type Privacy } from "./account-controls";
+import { PrivacyControls, type Payment, type Privacy } from "./account-controls";
 import { BillingPanel } from "./billing-panel";
+import { FoundingProOffer } from "./founding-pro-offer";
 import { RetirementPlanner, type RetirementProfile } from "./retirement-planner";
 import { FamilyMembers, HouseholdSwitcher, type FamilyMember } from "./family-members";
 import { SelectField } from "./select-field";
@@ -43,6 +44,14 @@ export default function Home(){
   const [account,setAccount]=useState<{id:string;email?:string}|null>(null);
   const [isAdmin,setIsAdmin]=useState(false);
   const [profile,setProfile]=useState<Profile|null>(null);
+  const [trialEnd,setTrialEnd]=useState<string|null>(null);
+  const updateTrial = useCallback((trial:{ends_on:string;status:string}|null) => {
+    setTrialEnd(trial?.status==="active" ? trial.ends_on : null);
+  },[]);
+  const applyTrial = useCallback((trial:{plan:"pro"|"family";ends_on:string}) => {
+    setProfile(current=>current?.plan==="free" ? {...current,plan:trial.plan,renewal_date:trial.ends_on} : current);
+  },[]);
+  useEffect(()=>{if(new URLSearchParams(location.search).get("view")==="billing")setView("billing")},[]);
   const [assets,setAssets]=useState<Asset[]>([]),[liabilities,setLiabilities]=useState<Liability[]>([]),[policies,setPolicies]=useState<Policy[]>([]);
   const [contacts,setContacts]=useState<Contact[]>([]),[legacy,setLegacy]=useState<Legacy[]>([]),[reminders,setReminders]=useState<Reminder[]>([]),[retirementProfiles,setRetirementProfiles]=useState<(RetirementProfile&{profile_scope?:string;family_member_id?:string|null})[]>([]);
   const [familyPacks,setFamilyPacks]=useState<(FamilyPackRecord&{profile_scope?:string;family_member_id?:string|null})[]>([]);
@@ -94,7 +103,7 @@ export default function Home(){
     {menu&&<button className="backdrop" aria-label="Close navigation" onClick={()=>setMenu(false)}/>}<main>
       <header><button className="hamburger" onClick={()=>setMenu(!menu)} aria-label={menu?"Close navigation":"Open navigation"} aria-expanded={menu}>☰</button><div className="mobile-brand">Vitala Amanah</div><div className="header-actions"><button className="text-button" onClick={()=>setNotice("Bahasa Melayu content is being prepared; English remains selected.")}>EN / BM</button>{account?<button className="avatar" aria-label="Account profile" title={account.email}>{account.email?.slice(0,2).toUpperCase()}</button>:<a className="header-login" href="/login">Sign in</a>}</div></header>
       <div className="content">{notice&&<div className="toast" role="status">✓ {notice}</div>}{error&&<div className="error"><b>{errorTitle}</b><span>{error}</span></div>}{loading?<Loading/>:<>
-        {view==="home"&&<><Dashboard name={activeName} totals={totals} score={score} packProgress={packProgress} contacts={activeContacts} policies={activePolicies} legacy={activeLegacy} reminders={activeReminders} assets={activeAssets} go={go} add={()=>setModal("asset")}/>{reviews.length>0&&<ReviewDigest reviews={reviews} navigate={navigateReview} calendar={paid}/>}</>}
+        {view==="home"&&<>{account&&profile&&!demo&&<FoundingProOffer onClaim={applyTrial} onStatus={updateTrial}/>}<Dashboard name={activeName} totals={totals} score={score} packProgress={packProgress} contacts={activeContacts} policies={activePolicies} legacy={activeLegacy} reminders={activeReminders} assets={activeAssets} go={go} add={()=>setModal("asset")}/>{reviews.length>0&&<ReviewDigest reviews={reviews} navigate={navigateReview} calendar={paid}/>}</>}
         {view==="wealth"&&<Wealth assets={activeAssets} liabilities={activeLiabilities} totals={totals} add={setModal} edit={setEditing} remove={remove}/>}
         {view==="protection"&&<Protection policies={activePolicies} add={()=>setModal("policy")} edit={setEditing} remove={remove}/>}
         {view==="legacy"&&<LegacyView records={activeLegacy} add={()=>setModal("legacy")} edit={setEditing} remove={remove}/>}
@@ -119,7 +128,7 @@ export default function Home(){
         {view==="guide"&&<VitalaGuide embedded navigate={destination=>go(destination)} facts={{score,assets:activeAssets.length,liabilities:activeLiabilities.length,policies:activePolicies.length,trusted:activeContacts.filter(c=>c.emergency_access).length,legacy:activeLegacy.length,packProgress,retirementAge:retirement?.retirement_age}}/>}
         {view==="reports"&&<ReportsCentre key={activeScope} scope={activeScope} pack={readableSections(familyPack?.sections)} paid={paid}/>}
         {view==="reminders"&&<><ReviewDigest reviews={reviews} navigate={navigateReview} calendar={paid}/><Reminders records={activeReminders} add={()=>setModal("reminder")} edit={setEditing} toggle={async(r)=>{await db.from("reminders").update({completed:!r.completed}).eq("id",r.id);await load()}} remove={remove}/></>}
-        {view==="billing"&&<><FoundingTrial/><BillingPanel profile={{...profile,record_count:assets.length+liabilities.length+policies.length+contacts.length+legacy.length+documents.length}} payments={payments}/></>}
+        {view==="billing"&&<>{account&&profile&&!demo&&<FoundingProOffer onClaim={applyTrial} onStatus={updateTrial}/>}<BillingPanel trialEnd={trialEnd} profile={{...profile,record_count:assets.length+liabilities.length+policies.length+contacts.length+legacy.length+documents.length}} payments={payments}/></>}
         {view==="settings"&&<>{familyManager}<PrivacyControls privacy={privacy} save={async data=>{if(!account)return;await db.from("privacy_preferences").upsert({...data,owner_id:account.id,updated_at:new Date().toISOString()});setNotice("Privacy preferences saved.");await load()}} request={async type=>{if(!account)return;const recovery=type==="deletion"?new Date(Date.now()+30*86400000).toISOString():null;await db.from("account_requests").insert({owner_id:account.id,request_type:type,recovery_until:recovery});if(type==="deletion")await db.from("privacy_preferences").upsert({owner_id:account.id,deletion_requested_at:new Date().toISOString(),deletion_cancel_until:recovery});if(type==="deletion_cancel")await db.from("privacy_preferences").upsert({owner_id:account.id,deletion_requested_at:null,deletion_cancel_until:null});setNotice(type==="export"?"Account export requested.":type==="deletion"?"Deletion requested. You have 30 days to cancel.":"Deletion request cancelled.");await load()}}/></>}
       </>}</div>
     </main>{guideOpen&&<VitalaGuide facts={{score,assets:assets.length,liabilities:liabilities.length,policies:policies.length,trusted:contacts.filter(c=>c.emergency_access).length,legacy:legacy.length,packProgress,retirementAge:retirement?.retirement_age}} close={()=>setGuideOpen(false)}/>}<button className="guide-fab" onClick={()=>setGuideOpen(!guideOpen)} aria-expanded={guideOpen}>✧ Vitala Guide</button>{modal==="asset"?<PropertyModal close={()=>setModal(null)} save={save}/>:modal&&<RecordModal type={modal} close={()=>setModal(null)} save={save}/>} {editing&&(editing.type==="asset"?<PropertyModal initial={editing.values} close={()=>setEditing(null)} save={async(t,v)=>{await update(t,editing.id,v);setEditing(null)}}/>:<RecordModal type={editing.type} initial={editing.values} close={()=>setEditing(null)} save={async(t,v)=>{await update(t,editing.id,v);setEditing(null)}}/>)}</div>
