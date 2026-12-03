@@ -1,3 +1,4 @@
+import { requestOrigin } from "@/lib/d1/origin";
 import { createClient } from "@/lib/d1/server";
 
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
@@ -12,7 +13,7 @@ export async function POST(request: Request) {
   const { data: { user } } = await db.auth.getUser();
   if (!user) return json({ error: "Sign in to access your Family Pack." }, 401);
   const origin = request.headers.get("origin");
-  const allowedOrigins = [new URL(request.url).origin, process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "")];
+  const allowedOrigins = [requestOrigin(request), process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "")];
   if (origin && !allowedOrigins.includes(origin)) return json({ error: "Request origin is invalid." }, 403);
 
   const body = await request.json().catch(() => null);

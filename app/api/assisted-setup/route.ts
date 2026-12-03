@@ -1,10 +1,11 @@
+import { requestOrigin } from "@/lib/d1/origin";
 import { createClient } from "@/lib/d1/server";
 
 export async function POST(request: Request) {
   const headers = { "Cache-Control": "private, no-store" };
   const json = (body: unknown, status = 200) => Response.json(body, { status, headers });
   const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin && origin !== process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "")) {
+  if (origin && origin !== requestOrigin(request) && origin !== process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "")) {
     return json({ error: "Request origin is invalid." }, 403);
   }
   const db = await createClient();
