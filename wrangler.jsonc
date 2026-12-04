@@ -1,6 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "vitala-amanah",
+  "workers_dev": true,
+  "preview_urls": false,
   "main": "worker.mjs",
   "compatibility_date": "2026-12-03",
   "compatibility_flags": ["nodejs_compat"],
