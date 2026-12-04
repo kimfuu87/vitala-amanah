@@ -19,8 +19,8 @@ const formatDate = (value: string) => new Intl.DateTimeFormat("en-MY", {
   timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium",
 }).format(new Date(value));
 
-export function OwnerContinuity({ scope, sections, dirty, billing, tasksOnly = false }: {
-  scope: string; sections: PackSections; dirty?: boolean; billing: () => void; tasksOnly?: boolean;
+export function OwnerContinuity({ scope, sections, dirty, billing, preparePack, tasksOnly = false }: {
+  scope: string; sections: PackSections; dirty?: boolean; billing: () => void; preparePack?: () => void; tasksOnly?: boolean;
 }) {
   const [data, setData] = useState<OwnerData | null>(null);
   const [error, setError] = useState("");
@@ -87,21 +87,23 @@ export function OwnerContinuity({ scope, sections, dirty, billing, tasksOnly = f
 
   return <>
     {!tasksOnly && <section className="panel continuity-panel">
-      <div className="panel-head"><div><h2>Trusted sharing</h2>
-        <p>Share selected sections with a specific email address. Your other records stay private.</p></div>
+      <div className="panel-head"><div><h2>Family invitations</h2>
+        <p>Choose the sections to share and enter the email your family member uses to sign in with Google.</p></div>
         <Link className="secondary" href="/shared">Shared with me</Link></div>
       {data.enabled ? <div className="continuity-actions">
         <button className="primary" disabled={busy || dirty || !fields.length} onClick={() => {
           setEditing(null); setLink(null); setShowForm(!showForm);
-        }}>{showForm && !editing ? "Close invitation" : "Invite a trusted person"}</button>
-        {!fields.length && <small>Save at least one section first.</small>}
+        }}>{showForm && !editing ? "Close invitation" : "Invite by Google email"}</button>
+        {!fields.length && (preparePack
+          ? <button className="secondary" onClick={preparePack}>Prepare a Family Pack</button>
+          : <small>Save at least one section first.</small>)}
       </div> : <div className="continuity-actions"><p>Verified invitations and shared checklists are included with Family.</p>
         <button className="secondary" onClick={billing}>See Family plan</button></div>}
       {showForm && <form className="continuity-form" key={editing?.id ?? "new"} onSubmit={submit}>
-        <h3>{editing ? `Update pack for ${editing.recipient_name}` : "New trusted invitation"}</h3>
+        <h3>{editing ? `Update pack for ${editing.recipient_name}` : "Invite a family member"}</h3>
         {!editing && <div className="continuity-fields">
           <label>Name<input name="name" maxLength={100} required /></label>
-          <label>Email<input name="email" type="email" maxLength={254} required /></label>
+          <label>Google account email<input name="email" type="email" maxLength={254} autoComplete="email" required /></label>
           <label>Access through<input name="expiry" type="date" min={malaysiaDate()} defaultValue={malaysiaDate(presetDate)} required /></label>
         </div>}
         <fieldset><legend>Which sections can this person read?</legend>
@@ -117,7 +119,7 @@ export function OwnerContinuity({ scope, sections, dirty, billing, tasksOnly = f
       </form>}
       {link && <div className="continuity-form">
         <h3>Send the invitation to {link.email}</h3>
-        <p>The link works only for this email address and can be accepted once.</p>
+        <p>Send this private link. Your family member must sign in with the matching Google account to accept it.</p>
         <label>Invitation link<input value={link.link} readOnly onFocus={event => event.currentTarget.select()} /></label>
         <div className="continuity-actions">
           <button className="secondary" onClick={async () => {

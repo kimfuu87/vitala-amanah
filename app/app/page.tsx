@@ -134,7 +134,8 @@ export default function Home(){
         {view==="legacy"&&<LegacyView records={activeLegacy} add={()=>setModal("legacy")} edit={setEditing} remove={remove}/>}
         {view==="retirement"&&<RetirementPlanner profile={retirement} save={async(v)=>{if(retirement)await db.from("retirement_profiles").update(v).eq("id",retirement.id);else await save("retirement_profiles",{...v,profile_scope:activeScope});setNotice("Retirement assumptions updated.");await load()}} openReports={()=>go("reports")}/>}
         {view==="family"&&<><Family contacts={activeContacts} assets={activeAssets} policies={activePolicies} add={()=>setModal("contact")} edit={setEditing} remove={remove}/>
-          <section className="panel continuity-panel"><h2>Share a Family Pack</h2><p>Choose what a trusted person can see and check whether they have opened it.</p><div className="continuity-actions"><button className="primary" onClick={()=>go("familyPack")}>Open Family Pack</button><a className="secondary" href="/shared">Shared with me</a></div></section></>}
+          {!demo&&<OwnerContinuity key={activeScope} scope={activeScope} sections={readableSections(familyPack?.sections)}
+            billing={()=>go("billing")} preparePack={()=>go("familyPack")}/>}</>}
         {view==="familyPack"&&<FamilyPack key={activeScope} record={familyPack} scope={activeScope} demo={demo} suggestions={suggestions}
           billing={()=>go("billing")} save={async draft=>{
             if(!account)throw new Error("Sign in to save the Family Pack.");

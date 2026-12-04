@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowUpRight, ShieldCheck } from "lucide-react";
-import { signIn, signOut } from "next-auth/react";
+import { signIn } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { ThemeSwitch } from "../appearance";
 import { Brand } from "../brand";
@@ -19,14 +19,13 @@ export default function LoginPage(){
     const search=new URLSearchParams(location.search);
     setNext(safeReturnPath(search.get("next")));
     if(search.get("mode")==="signup")setMode("signup");
-    if(search.get("switch")==="1")void signOut({redirect:false});
     void fetch("/api/auth/status").then(response=>response.json()).then(result=>setReady(!!result.google))
       .catch(()=>setReady(false));
   },[]);
 
   async function continueWithGoogle(){
     setBusy(true);setError("");
-    try{await signIn("google",{redirectTo:next});}
+    try{await signIn("google",{redirectTo:next},next==="/shared"?{prompt:"select_account"}:undefined);}
     catch{setError("Sign-in couldn’t start. Try again.");setBusy(false);}
   }
 

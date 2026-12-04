@@ -51,11 +51,14 @@ const event={event_id:"evt_local",event_kind:"customer.subscription.created",eve
 assert.equal(await applyStripe(db,event),true);
 assert.equal(await applyStripe(db,event),false);
 await queryWorkspace(db,actor(1),make({table:"family_packs",payload:{profile_scope:"owner",sections:{emergency:"Call the sample contact",documents:"Private location"}}}),false);
-const invite=await runContinuity(db,actor(1),"create",{name:"Sample 2",email:actor(2).email,sections:["emergency"],
+const invite=await runContinuity(db,actor(1),"create",{name:"Sample 2",email:actor(2).email.toUpperCase(),sections:["emergency"],
   expiry:new Date(Date.now()+86400000).toISOString(),allowTasks:true});
 assert.ok(invite && "token" in invite);
 await assert.rejects(runContinuity(db,actor(3),"accept",{token:invite.token}),/unavailable/);
+assert.deepEqual(await runContinuity(db,actor(2),"inbox",{}),[]);
 await runContinuity(db,actor(2),"accept",{token:invite.token});
+await assert.rejects(runContinuity(db,actor(2),"accept",{token:invite.token}),/unavailable/);
+await assert.rejects(runContinuity(db,{...actor(3),email:actor(2).email},"open",{id:invite.id}),/unavailable/);
 const open=await runContinuity(db,actor(2),"open",{id:invite.id});
 assert.ok(open && "sections" in open && !("documents" in open.sections));
 await runContinuity(db,actor(1),"seed_tasks",{kind:"bereavement"});

@@ -90,9 +90,8 @@ export default function SharedWithMe() {
       <p>Open a Family Pack someone has chosen to share with you.</p>
       {!ready && <p>Checking access…</p>}
       {ready && !signedIn && <div className="continuity-actions">
-        <Link className="primary" href="/login?next=/shared">Sign in</Link>
-        <Link className="secondary" href="/login?mode=signup&next=/shared">Create an account</Link>
-        <small>Use the email address that received the invitation.</small>
+        <Link className="primary" href="/login?next=/shared">Continue with Google</Link>
+        <small>Choose the Google account that matches the invited email.</small>
       </div>}
       {signedIn && token && <div className="continuity-actions">
         <button className="primary" disabled={busy} onClick={() => act(async () => {
@@ -102,7 +101,7 @@ export default function SharedWithMe() {
           await loadInbox();
           await open(id);
         })}>Accept invitation</button>
-        <Link className="secondary" href="/login?next=/shared&switch=1">Use another account</Link>
+        <Link className="secondary" href="/login?next=/shared">Choose another Google account</Link>
         <button className="secondary" onClick={() => { sessionStorage.removeItem(invitationKey); setToken(""); }}>Dismiss</button>
       </div>}
       {signedIn && inbox.length > 0 && <ul className="continuity-list">{inbox.map(entry => <li key={entry.id}>
