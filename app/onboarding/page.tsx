@@ -57,7 +57,7 @@ export default function Onboarding() {
         id: user.id, full_name: name.trim(), account_type: accountType, primary_goal: goal, onboarding_complete: true,
       });
       if (error) throw error;
-      router.replace("/app");
+      router.replace(goal === "family_continuity" ? "/app?view=familyPack" : "/app");
     } catch {
       setError("We couldn’t save your setup. Please try again.");
     } finally {

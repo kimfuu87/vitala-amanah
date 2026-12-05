@@ -19,8 +19,8 @@ const formatDate = (value: string) => new Intl.DateTimeFormat("en-MY", {
   timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium",
 }).format(new Date(value));
 
-export function OwnerContinuity({ scope, sections, dirty, billing, preparePack, tasksOnly = false }: {
-  scope: string; sections: PackSections; dirty?: boolean; billing: () => void; preparePack?: () => void; tasksOnly?: boolean;
+export function OwnerContinuity({ scope, sections, dirty, billing, preparePack, tasksOnly = false, showHandover = false }: {
+  scope: string; sections: PackSections; dirty?: boolean; billing: () => void; preparePack?: () => void; tasksOnly?: boolean; showHandover?: boolean;
 }) {
   const [data, setData] = useState<OwnerData | null>(null);
   const [error, setError] = useState("");
@@ -76,7 +76,7 @@ export function OwnerContinuity({ scope, sections, dirty, billing, preparePack, 
     });
   }
 
-  if (!data) return <section className="panel"><h2>{tasksOnly ? "Family checklists" : "Trusted sharing"}</h2>
+  if (!data) return <section className="panel" id={showHandover ? "family-handover" : undefined}><h2>{tasksOnly ? "Family checklists" : "Trusted sharing"}</h2>
     {error ? <><p role="alert">{error}</p><button className="secondary" onClick={() => {
       setError(""); refresh().catch(error => setError(error.message));
     }}>Retry</button></> : <p>Loading…</p>}</section>;
@@ -85,9 +85,22 @@ export function OwnerContinuity({ scope, sections, dirty, billing, preparePack, 
   const presetDate = new Date(Date.now() + 30 * 86_400_000);
   const fields = packFields.filter(([key]) => sections[key]);
 
+  const currentInvitations = data.invitations.filter(invitation =>
+    (invitation.status === "pending" || invitation.status === "active") && Date.parse(invitation.expires_at) > Date.now());
+  const confirmed = currentInvitations.some(invitation => invitation.tested_at);
+
   return <>
-    {!tasksOnly && <section className="panel continuity-panel">
-      <div className="panel-head"><div><h2>Family invitations</h2>
+    {!tasksOnly && <section className="panel continuity-panel" id={showHandover ? "family-handover" : undefined}>
+      {showHandover && <div className="handover-steps">
+        <h2>Try a family handover</h2>
+        <p>Check whether a trusted person can find what they need while you’re there to help.</p>
+        <ol>
+          <li><span>{fields.length > 0 ? "Done" : "To do"}</span> Save at least one section in your Family Pack.</li>
+          <li><span>{currentInvitations.length > 0 ? "Done" : "To do"}</span> Create an invitation for your trusted person.</li>
+          <li><span>{confirmed ? "Confirmed" : "To do"}</span> Send the link and ask them to select “I found what I need.”</li>
+        </ol>
+      </div>}
+      <div className="panel-head"><div>{showHandover ? <h3>Family invitations</h3> : <h2>Family invitations</h2>}
         <p>Choose the sections to share and enter the email your family member uses to sign in with Google.</p></div>
         <Link className="secondary" href="/shared">Shared with me</Link></div>
       {data.enabled ? <div className="continuity-actions">

@@ -5,6 +5,8 @@ import { createClient } from "@/lib/d1/browser";
 import PropertyModal from "./property-modal";
 import { FamilyPack, type FamilyPackRecord } from "./family-pack";
 import { OwnerContinuity, OfficialServices } from "./owner-continuity";
+import { AnnualReview, annualReviewCount } from "./annual-review";
+import { CalculatorCentre } from "../calculators/calculator-centre";
 import { ReviewDigest } from "./review-digest";
 import { readableSections, starterProgress } from "@/lib/continuity/pack";
 import { upcomingReviews, type Review } from "@/lib/continuity/reviews";
@@ -23,8 +25,8 @@ import { WorkspaceDashboard, type DashboardTask } from "./workspace-dashboard";
 
 type Asset = { id:string; name:string; category:string; value:number; liquidity:string; institution:string|null; notes:string|null; household_id?:string|null; family_member_id?:string|null; visibility?:string; address?:string; state?:string; property_type?:string; ownership_percentage?:number; joint_owner?:string; occupancy?:string; rental_income?:number; rental_manager?:string; rental_manager_contact?:string; tenancy_start?:string; tenancy_end?:string; tenancy_agreement_name?:string; tenancy_status?:string; loan_provider?:string; outstanding_loan?:number; monthly_instalment?:number; interest_rate?:number; loan_maturity?:string; maintenance_fee?:number; title_number?:string; tenure?:string; purchase_price?:number; purchase_date?:string };
 type Liability = { id:string; name:string; category:string; balance:number; lender:string|null; monthly_payment:number };
-type Policy = { id:string; owner_id?: string; provider:string; policy_type:string; masked_number:string|null; coverage:number; premium:number; renewal_date:string|null; status:string; claims_contact:string|null };
-type Contact = { id:string; owner_id?: string; updated_at?:string; name:string; relationship:string; role:string; phone:string|null; email:string|null; emergency_access:boolean };
+type Policy = { id:string; last_reviewed_at?:string|null; owner_id?: string; provider:string; policy_type:string; masked_number:string|null; coverage:number; premium:number; renewal_date:string|null; status:string; claims_contact:string|null };
+type Contact = { id:string; last_reviewed_at?:string|null; owner_id?: string; updated_at?:string; name:string; relationship:string; role:string; phone:string|null; email:string|null; emergency_access:boolean };
 type Legacy = { id:string; title:string; record_type:string; status:string; professional:string|null; review_date:string|null; notes:string|null };
 type Reminder = { id:string; title:string; due_date:string; category:string; completed:boolean };
 type Profile = { full_name:string|null; primary_goal?:string; onboarding_complete:boolean; plan?:string; account_type?:string; household_id?:string|null; billing_cycle?:string; renewal_date?:string; grace_period_ends_at?:string; storage_used_bytes?:number; record_count?:number; stripe_customer_id?:string|null };
@@ -86,7 +88,19 @@ export default function Home(){
   const familyPack=familyPacks.find(r=>(r.profile_scope||"owner")===activeScope && (r as {owner_id?:string}).owner_id===account?.id)||null;
   const totals=useMemo(()=>({assets:activeAssets.reduce((a,x)=>a+Number(x.value),0),debts:activeLiabilities.reduce((a,x)=>a+Number(x.balance),0),coverage:activePolicies.reduce((a,x)=>a+Number(x.coverage),0)}),[activeAssets,activeLiabilities,activePolicies]);
   const packProgress=starterProgress(readableSections(familyPack?.sections));
-  const reviews=upcomingReviews({policies:activePolicies,legacy:activeLegacy,pack:familyPack});
+  const reviews=upcomingReviews({policies:activePolicies,legacy:activeLegacy,pack:familyPack,contacts:activeContacts});
+  const annualReviewData = { contacts: activeContacts, policies: activePolicies, documents: activeDocuments };
+  async function confirmReview(table: string, id: string, values: Record<string, unknown>) {
+    if (!account) throw new Error("Sign in to confirm a review.");
+    const { data, error } = await db.from(table).update(values).eq("id", id).select("id").single();
+    if (error || !data) throw error ?? new Error("The record is unavailable.");
+    if (table === "contacts") setContacts(rows => rows.map(row => row.id === id ? { ...row, ...values } : row));
+    if (table === "policies") setPolicies(rows => rows.map(row => row.id === id ? { ...row, ...values } : row));
+    if (table === "document_records") setDocuments(rows => rows.map(row => row.id === id ? { ...row, ...values } : row));
+    await db.from("audit_events").insert({
+      action: "updated", entity_type: table, entity_id: id, details: { fields: Object.keys(values) },
+    });
+  }
   const navigateReview=(kind:Review["kind"])=>go(kind==="policy"?"protection":kind==="nomination"?"legacy":"familyPack");
   const demo=account?.email==="demo@vitala-amanah.app";
   const paid=profile?.plan==="pro"||profile?.plan==="family";
@@ -127,13 +141,14 @@ export default function Home(){
       {notice&&<div className="toast" role="status">{notice}</div>}
       {error?<section className="panel workspace-load-error"><h1>{errorTitle}</h1><p>{error}</p><button className="primary" onClick={()=>load()}>Try again</button></section>:loading?<Loading/>:<>
         {view==="home"&&<><WorkspaceDashboard name={activeName} plan={profile?.plan} totals={totals} packProgress={packProgress}
-          score={score} reviewCount={reviews.length+activeReminders.filter(item=>!item.completed).length}
+          score={score} reviewCount={reviews.length+annualReviewCount(annualReviewData)+activeReminders.filter(item=>!item.completed).length}
           tasks={tasks} goal={activeScope==="owner"?profile?.primary_goal:undefined} navigate={go} add={setModal}/>
           {account&&profile&&!demo&&<FoundingProOffer onClaim={applyTrial} onStatus={updateTrial}/>}
           {reviews.length>0&&<ReviewDigest reviews={reviews} navigate={navigateReview} calendar={paid}/>}</>}
         {view==="wealth"&&<Wealth assets={activeAssets} liabilities={activeLiabilities} totals={totals} add={setModal} edit={setEditing} remove={remove}/>}
         {view==="protection"&&<Protection policies={activePolicies} add={()=>setModal("policy")} edit={setEditing} remove={remove}/>}
         {view==="legacy"&&<LegacyView records={activeLegacy} add={()=>setModal("legacy")} edit={setEditing} remove={remove}/>}
+        {view==="calculators"&&<CalculatorCentre/>}
         {view==="retirement"&&<RetirementPlanner profile={retirement} save={async(v)=>{if(retirement)await db.from("retirement_profiles").update(v).eq("id",retirement.id);else await save("retirement_profiles",{...v,profile_scope:activeScope});setNotice("Retirement assumptions updated.");await load()}} openReports={()=>go("reports")}/>}
         {view==="family"&&<><Family contacts={activeContacts} assets={activeAssets} policies={activePolicies} add={()=>setModal("contact")} edit={setEditing} remove={remove}/>
           {!demo&&<OwnerContinuity key={activeScope} scope={activeScope} sections={readableSections(familyPack?.sections)}
@@ -155,7 +170,7 @@ export default function Home(){
         {view==="professionals"&&<Professionals records={professionals} save={save} update={update} remove={remove}/>}
         {view==="guide"&&<VitalaGuide embedded navigate={destination=>go(destination)} facts={{score,assets:activeAssets.length,liabilities:activeLiabilities.length,policies:activePolicies.length,trusted:activeContacts.filter(c=>c.emergency_access).length,legacy:activeLegacy.length,packProgress,retirementAge:retirement?.retirement_age}}/>}
         {view==="reports"&&<ReportsCentre key={activeScope} scope={activeScope} pack={readableSections(familyPack?.sections)} paid={paid}/>}
-        {view==="reminders"&&<><ReviewDigest reviews={reviews} navigate={navigateReview} calendar={paid}/><Reminders records={activeReminders} add={()=>setModal("reminder")} edit={setEditing} toggle={async(r)=>{await db.from("reminders").update({completed:!r.completed}).eq("id",r.id);await load()}} remove={remove}/></>}
+        {view==="reminders"&&<><AnnualReview key={activeScope} data={annualReviewData} navigate={go} save={confirmReview}/><ReviewDigest reviews={reviews} navigate={navigateReview} calendar={paid}/><Reminders records={activeReminders} add={()=>setModal("reminder")} edit={setEditing} toggle={async(r)=>{await db.from("reminders").update({completed:!r.completed}).eq("id",r.id);await load()}} remove={remove}/></>}
         {view==="billing"&&<>{account&&profile&&!demo&&<FoundingProOffer onClaim={applyTrial} onStatus={updateTrial}/>}<BillingPanel lifetimePlan={lifetimePlan} trialEnd={trialEnd} profile={{...profile,record_count:assets.length+liabilities.length+policies.length+contacts.length+legacy.length+documents.length}} payments={payments}/></>}
         {view==="settings"&&<><AppearanceSettings/>{familyManager}<PrivacyControls privacy={privacy} save={async data=>{if(!account)return;await db.from("privacy_preferences").upsert({...data,owner_id:account.id,updated_at:new Date().toISOString()});setNotice("Privacy preferences saved.");await load()}} request={async type=>{if(!account)return;const recovery=type==="deletion"?new Date(Date.now()+30*86400000).toISOString():null;await db.from("account_requests").insert({owner_id:account.id,request_type:type,recovery_until:recovery});if(type==="deletion")await db.from("privacy_preferences").upsert({owner_id:account.id,deletion_requested_at:new Date().toISOString(),deletion_cancel_until:recovery});if(type==="deletion_cancel")await db.from("privacy_preferences").upsert({owner_id:account.id,deletion_requested_at:null,deletion_cancel_until:null});setNotice(type==="export"?"Account export requested.":type==="deletion"?"Deletion requested. You have 30 days to cancel.":"Deletion request cancelled.");await load()}}/></>}
       </>}

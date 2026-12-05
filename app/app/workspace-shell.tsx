@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Archive, Bell, BookOpen, ChartNoAxesCombined, CircleHelp, ClipboardCheck, CreditCard, FileText,
+  Archive, Bell, BookOpen, Calculator, ChartNoAxesCombined, CircleHelp, ClipboardCheck, CreditCard, FileText,
   FolderHeart, House, Landmark, LayoutGrid, ListFilter, LogOut, Menu, PanelLeftClose,
   PanelLeftOpen, Settings, ShieldCheck, Users, X, type LucideIcon,
 } from "lucide-react";
@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Brand } from "../brand";
 import { ThemeSwitch } from "../appearance";
 
-export type View = "home" | "wealth" | "protection" | "legacy" | "retirement" | "family" | "familyPack"
+export type View = "home" | "wealth" | "protection" | "legacy" | "retirement" | "family" | "familyPack" | "calculators"
   | "claims" | "documents" | "professionals" | "guide" | "reports" | "reminders" | "billing" | "settings";
 
 const destinations: Record<View, { label: string; icon: LucideIcon }> = {
@@ -20,6 +20,7 @@ const destinations: Record<View, { label: string; icon: LucideIcon }> = {
   wealth: { label: "My Wealth", icon: Landmark },
   protection: { label: "Protection", icon: ShieldCheck },
   legacy: { label: "Legacy", icon: BookOpen },
+  calculators: { label: "Calculators", icon: Calculator },
   retirement: { label: "Retirement", icon: ChartNoAxesCombined },
   family: { label: "Family", icon: Users },
   claims: { label: "Claims Centre", icon: ClipboardCheck },
@@ -33,7 +34,7 @@ const destinations: Record<View, { label: string; icon: LucideIcon }> = {
 
 const groups: { label: string; views: View[] }[] = [
   { label: "Workspace", views: ["home", "familyPack", "reminders"] },
-  { label: "Planning", views: ["wealth", "protection", "legacy", "retirement", "family"] },
+  { label: "Planning", views: ["wealth", "protection", "legacy", "retirement", "calculators", "family"] },
   { label: "Resources", views: ["documents", "claims", "professionals", "reports", "guide"] },
   { label: "Account", views: ["billing", "settings"] },
 ];

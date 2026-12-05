@@ -38,6 +38,21 @@ assert.ok(Array.isArray(saved));
 assert.equal(saved[0].owner_id,actor(1).id);
 assert.deepEqual(await queryWorkspace(db,actor(2),make({table:"assets",action:"select",filters:[{op:"eq",column:"owner_id",value:actor(1).id}]}),false),[]);
 await assert.rejects(queryWorkspace(db,actor(2),make({table:"payment_records",action:"insert",payload:{}}),false),/read-only/);
+
+const contact = await queryWorkspace(db, actor(1), make({ table: "contacts", action: "insert", cardinality: "single",
+  payload: { name: "Synthetic contact", role: "Emergency", relationship: "Sibling" } }), false);
+assert.ok(contact && !Array.isArray(contact) && typeof contact.id === "string");
+const markContact = make({ table: "contacts", action: "update", cardinality: "single",
+  filters: [{ op: "eq", column: "id", value: contact.id }], payload: { last_reviewed_at: "2026-12-05T02:00:00.000Z" } });
+await assert.rejects(queryWorkspace(db, actor(2), markContact, false), /Record unavailable/);
+const reviewed = await queryWorkspace(db, actor(1), markContact, false);
+assert.ok(reviewed && !Array.isArray(reviewed));
+assert.equal(reviewed.last_reviewed_at, "2026-12-05T02:00:00.000Z");
+assert.equal(reviewed.updated_at, contact.updated_at);
+const changed = await queryWorkspace(db, actor(1), { ...markContact, payload: { phone: "0123456789" } }, false);
+assert.ok(changed && !Array.isArray(changed));
+assert.equal(changed.last_reviewed_at, null);
+
 for(let i=1;i<=20;i++)await claimTrial(db,actor(i));
 assert.equal((await availability(db)).remaining,0);
 await assert.rejects(claimTrial(db,actor(21)),/All 20/);

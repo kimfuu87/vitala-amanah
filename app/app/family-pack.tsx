@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { optionalFields, packFields, packTextLimit, readableSections, starterFields, starterProgress, writePackLines, type PackKey } from "@/lib/continuity/pack";
 import { OwnerContinuity } from "./owner-continuity";
 
@@ -15,6 +15,9 @@ export function FamilyPack({ record, scope, demo, suggestions, save, billing }: 
   save: (record: FamilyPackRecord) => Promise<void>; billing: () => void;
 }) {
   const [draft, setDraft] = useState(record?.sections ?? {});
+  const [guided, setGuided] = useState(() => starterProgress(readableSections(record?.sections)) < 100);
+  const [step, setStep] = useState(() => Math.max(0, starterFields.findIndex(([key]) => !readableSections(record?.sections)[key])));
+  const stepLabel = useRef<HTMLHeadingElement>(null);
   const [advanced, setAdvanced] = useState(false);
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -26,7 +29,12 @@ export function FamilyPack({ record, scope, demo, suggestions, save, billing }: 
   const complete = starterProgress(sections);
   const dirty = JSON.stringify(sections) !== JSON.stringify(saved);
 
-  async function persist(review = false) {
+  function showStep(index: number) {
+    setStep(index);
+    requestAnimationFrame(() => stepLabel.current?.focus());
+  }
+
+  async function persist(review = false, finishGuide = false) {
     setBusy(true);
     setMessage("");
     try {
@@ -35,6 +43,7 @@ export function FamilyPack({ record, scope, demo, suggestions, save, billing }: 
         completed_sections: keys,
         ...(review ? { last_reviewed_at: new Date().toISOString() } : {}),
       });
+      if (finishGuide) setGuided(false);
       setMessage(review ? "Family Pack reviewed and saved." : "Family Pack saved.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Your changes could not be saved.");
@@ -43,20 +52,20 @@ export function FamilyPack({ record, scope, demo, suggestions, save, billing }: 
     }
   }
 
-  async function download() {
+  async function download(starter = false) {
     setPdfError("");
     setBusy(true);
     try {
       const response = await fetch("/api/reports/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scope, reportType: "family-pack", includedSections: Object.keys(saved), redacted: true }),
+        body: JSON.stringify({ scope, reportType: "family-pack", includedSections: starter ? starterFields.map(([key]) => key).filter(key => saved[key]) : Object.keys(saved), redacted: true }),
       });
       if (!response.ok) throw new Error((await response.json()).error || "The PDF could not be generated.");
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");
       link.href = url;
-      link.download = "vitala-family-pack.pdf";
+      link.download = starter ? "vitala-starter-family-pack.pdf" : "vitala-family-pack.pdf";
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
@@ -81,23 +90,45 @@ export function FamilyPack({ record, scope, demo, suggestions, save, billing }: 
       <div><h1>Family Pack</h1><p>Give someone you trust a clear place to start.</p></div>
     </div>
     <section className="panel continuity-panel">
-      <div className="panel-head"><div><h2>Start with three essentials</h2>
-        <p>Use only details you want included in a family handover.</p></div>
+      <div className="panel-head"><div><h2>{guided ? "Set up your Family Pack" : "Three essentials for your family"}</h2>
+        <p>{guided ? "Answer three questions. A short answer is enough to get started." : "Update your answers whenever your arrangements change."}</p></div>
         <span className="pill">{complete}% complete</span></div>
-      <div className="continuity-fields">{starterFields.map(field)}</div>
-      <button type="button" className="secondary" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced}>
-        {advanced ? "Hide optional sections" : "Add optional sections"}
-      </button>
-      {advanced && <div className="continuity-fields">{optionalFields.map(field)}</div>}
+      {guided ? <div className="family-pack-steps">
+        <h3 ref={stepLabel} tabIndex={-1}>Question {step + 1} of {starterFields.length}</h3>
+        {field(starterFields[step])}
+        <div className="continuity-actions">
+          {step > 0 && <button type="button" className="secondary" onClick={() => showStep(step - 1)}>Back</button>}
+          {step < starterFields.length - 1 && <button type="button" className="primary" onClick={() => showStep(step + 1)}>
+            {sections[starterFields[step][0]] ? "Next question" : "Skip for now"}
+          </button>}
+          <button type="button" className={step === starterFields.length - 1 ? "primary" : "secondary"}
+            disabled={busy || !dirty} onClick={() => persist(false, true)}>
+            {complete === 100 ? "Save Family Pack" : "Save progress"}
+          </button>
+          <button type="button" className="secondary" onClick={() => setGuided(false)}>Show all questions</button>
+        </div>
+      </div> : <>
+        <div className="continuity-fields">{starterFields.map(field)}</div>
+        <div className="continuity-actions">
+          <button type="button" className="secondary" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced}>
+            {advanced ? "Hide optional sections" : "Add optional sections"}
+          </button>
+          <button type="button" className="secondary" onClick={() => setGuided(true)}>Open guided setup</button>
+        </div>
+        {advanced && <div className="continuity-fields">{optionalFields.map(field)}</div>}
+      </>}
       <p className="disclaimer">Keep passwords, PINs, full account numbers and identity documents in their original secure location.</p>
-      <div className="continuity-actions">
+      {!guided && <div className="continuity-actions">
         <button className="primary" disabled={busy || !dirty} onClick={() => persist()}>Save Family Pack</button>
         <button className="secondary" disabled={busy || !keys.length} onClick={() => persist(true)}>Mark as reviewed</button>
         <button className="secondary" disabled={!keys.length} aria-expanded={preview} onClick={() => setPreview(!preview)}>
           {preview ? "Close preview" : "Preview pack"}
         </button>
-        <button className="secondary" disabled={busy || dirty || !Object.keys(saved).length} onClick={download}>Download PDF</button>
-      </div>
+        <button className="secondary" disabled={busy || dirty || !Object.keys(saved).length} onClick={() => download()}>Download PDF</button>
+        {starterProgress(saved) > 0 && optionalFields.some(([key]) => saved[key]) &&
+          <button className="secondary" disabled={busy || dirty} onClick={() => download(true)}>Download essentials only</button>}
+        {!demo && Object.keys(saved).length > 0 && <a className="text-link" href="#family-handover">Go to handover</a>}
+      </div>}
       {dirty && <small>Save changes before downloading or updating a shared pack.</small>}
       {message && <p role="status">{message}</p>}
       {pdfError && <p role="alert">{pdfError}</p>}
@@ -106,7 +137,7 @@ export function FamilyPack({ record, scope, demo, suggestions, save, billing }: 
       <h2>Pack preview</h2><p>Each invitation can include a selection of these sections.</p>
       <PackContents sections={sections} />
     </section>}
-    {!demo ? <OwnerContinuity key={scope} scope={scope} sections={saved} dirty={dirty} billing={billing} />
+    {!demo ? <OwnerContinuity key={scope} scope={scope} sections={saved} dirty={dirty} billing={billing} showHandover />
       : <section className="panel"><h2>Try a handover</h2><p>Create a private account to invite a trusted person.</p><a className="secondary" href="/login?mode=signup">Create an account</a></section>}
   </>;
 }

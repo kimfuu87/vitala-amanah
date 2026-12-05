@@ -5,6 +5,7 @@ import { WorkspaceShell, type View } from "../app/workspace-shell";
 import { WorkspaceDashboard, type DashboardTask } from "../app/workspace-dashboard";
 import { useState } from "react";
 import { starterFields, starterProgress, type PackKey, type PackSections } from "@/lib/continuity/pack";
+import { CalculatorCentre } from "../calculators/calculator-centre";
 import { PackContents } from "../app/family-pack";
 
 const sample: PackSections = {
@@ -45,6 +46,7 @@ export default function HandoverDemo() {
   return <WorkspaceShell sample view={view} navigate={navigate}>
     {view==="home" && <WorkspaceDashboard sample name="Nadia" totals={{assets:745000,debts:240000,coverage:500000}}
       score={packProgress===100?85:75} packProgress={packProgress} reviewCount={2} tasks={tasks.map(task=>task.view==="familyPack"?{...task,done:packProgress===100}:task)} navigate={navigate}/>}
+    {view==="calculators" && <CalculatorCentre />}
     {page && <section className="panel continuity-panel demo-data-panel">
       <h1>{page.title}</h1><p>Sample records</p>
       <dl>{page.rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>

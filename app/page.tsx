@@ -36,7 +36,7 @@ export default function PublicHome() {
   return <main className="public-site marketing">
     <header className="marketing-nav">
       <div className="marketing-nav-inner"><Brand />
-        <nav aria-label="Main navigation"><a href="#features">How it works</a><a href="#security">Security &amp; privacy</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
+        <nav aria-label="Main navigation"><a href="#features">How it works</a><Link href="/calculators">Calculators</Link><a href="#security">Security &amp; privacy</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
         <div className="marketing-actions"><ThemeSwitch /><Link className="text-link" href="/login">Sign in</Link>
           {canSignIn && <Link className="public-primary nav-signup" href="/login?mode=signup">Start free</Link>}</div>
       </div>
@@ -49,6 +49,7 @@ export default function PublicHome() {
         <div className="marketing-cta">
           {canSignIn && <Link className="public-primary" href="/login?mode=signup">Start free <ArrowRight size={18} aria-hidden="true" /></Link>}
           <Link className={canSignIn ? "public-secondary" : "public-primary"} href="/demo">Explore the demo <ArrowUpRight size={17} aria-hidden="true" /></Link>
+          <Link className="text-link" href="/calculators">Free financial calculators</Link>
           {!canSignIn && <a className="public-secondary" href="#security">Security &amp; privacy</a>}
         </div>
         <div className="marketing-reassurance">
@@ -95,7 +96,7 @@ export default function PublicHome() {
     </section>
     <footer className="marketing-footer">
       <div className="marketing-footer-inner"><div><Brand /><p>Your family organiser for wealth, protection and practical plans.</p></div>
-        <nav aria-label="Footer navigation"><Link href="/demo">Explore demo</Link><a href="#pricing">Pricing</a><a href="#security">Security &amp; privacy</a>
+        <nav aria-label="Footer navigation"><Link href="/demo">Explore demo</Link><Link href="/calculators">Financial calculators</Link><a href="#pricing">Pricing</a><a href="#security">Security &amp; privacy</a>
           <a href="mailto:hello@vitala-amanah.app">Contact</a></nav><small>© {new Date().getFullYear()} Vitala Amanah.</small></div>
     </footer>
   </main>;

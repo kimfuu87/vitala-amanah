@@ -122,7 +122,11 @@ export async function queryWorkspace(db: Database, actor: Actor, query: Query, i
     if(profile)write.email=actor.email;
     if (action !== "update") write[ownerCol]=actor.id;
     else if (filters.length===0) throw new WorkspaceError("Choose a record to update.");
-    if (tableColumns[table].updated_at) write.updated_at=new Date().toISOString();
+    const canReview = table === "contacts" || table === "policies";
+    const reviewOnly = action === "update" && canReview && Object.keys(write).length === 1
+      && Object.hasOwn(write, "last_reviewed_at");
+    if (action === "update" && canReview && !reviewOnly && Object.keys(write).length) write.last_reviewed_at = null;
+    if (!reviewOnly && tableColumns[table].updated_at) write.updated_at=new Date().toISOString();
     const keys=Object.keys(write);
     if (!keys.length) throw new WorkspaceError("There are no changes to save.");
     args=keys.map(key=>valueFor(table,key,write[key]));

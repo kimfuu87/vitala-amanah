@@ -1,0 +1,29 @@
+.public-calculators { width: min(100% - 2rem, 1100px); margin: auto; }
+.calculator-public-nav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; padding-block: 1.2rem 2rem; }
+.calculator-centre { padding-bottom: 1rem; }
+.calculator-layout { display: grid; grid-template-columns: minmax(195px, 1fr) minmax(0, 3fr); align-items: start; gap: 1rem; }
+.calculator-picker { display: grid; gap: .6rem; }
+.calculator-picker label, .calculator-list-title { font-weight: 750; margin: 0; }
+.calculator-picker label { display: none; }
+.calculator-picker select { display: none; }
+.calculator-list { display: grid; gap: .25rem; }
+.calculator-list button { padding: .65rem; border: 1px solid transparent; border-radius: .6rem; background: transparent; color: var(--ink); text-align: left; font: inherit; line-height: 1.35; }
+.calculator-list button:hover, .calculator-list button[aria-pressed="true"] { border-color: var(--line); background: var(--tint); font-weight: 750; }
+.calculator-form, .calculator-form form { display: grid; gap: 1rem; }
+.calculator-form h2, .calculator-form p { margin: 0; }
+.calculator-form h2 { margin-bottom: .35rem; }
+.calculator-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: .9rem; }
+.calculator-fields label { display: flex; flex-direction: column; gap: .35rem; min-width: 0; font-weight: 700; }
+.calculator-fields small { font-weight: 500; color: var(--muted); }
+.calculator-fields input, .calculator-picker select { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: .6rem; padding: .6rem .75rem; background: var(--paper); color: var(--ink); font: inherit; }
+.calculator-fields input { margin-top: auto; }
+.calculator-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: .65rem; margin: 0; }
+.calculator-results div, .calculator-message { padding: .85rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--tint); }
+.calculator-results dt { color: var(--muted); line-height: 1.4; }
+.calculator-results dd { margin: .3rem 0 0; font-size: clamp(1.15rem, 2vw, 1.45rem); font-weight: 800; overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .calculator-layout { grid-template-columns: 1fr; }
+  .calculator-picker label, .calculator-picker select { display: block; }
+  .calculator-list-title { display: none; }
+  .calculator-list { display: none; }
+}

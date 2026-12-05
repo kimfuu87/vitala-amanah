@@ -5,6 +5,7 @@ import { AppearanceProvider } from "./appearance";
 import { appearanceScript } from "@/lib/appearance-script";
 import "./globals.css";
 import "./continuity.css";
+import "./calculators/calculators.css";
 import "./auth.css";
 import "./demo.css";
 import "./navigation.css";

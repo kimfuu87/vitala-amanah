@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, Check, ChevronRight, Circle, CircleHelp, Clock3, FolderHeart, Landmark, Plus, ShieldCheck, Users, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, Calculator, Check, ChevronRight, Circle, CircleHelp, Clock3, FolderHeart, Landmark, Plus, ShieldCheck, Users, Wallet } from "lucide-react";
 import type { View } from "./workspace-shell";
 
 export type DashboardTask = {
@@ -80,6 +80,7 @@ export function WorkspaceDashboard({
             <div><dt><span className="overview-icon"><ArrowUpRight size={17} aria-hidden="true" /></span> Total liabilities</dt><dd>{amounts(totals.debts)}</dd></div></dl>
         </section>
         <section className="panel overview-actions" aria-labelledby="overview-actions-title"><h2 id="overview-actions-title">Quick actions</h2>
+          <button type="button" onClick={() => navigate("calculators")}><Calculator size={18} aria-hidden="true" />Financial calculators<ArrowRight size={16} aria-hidden="true" /></button>
           <button type="button" onClick={() => add ? add("asset") : navigate("wealth")}><Landmark size={18} aria-hidden="true" />{add ? "Record an asset" : "View sample wealth"}<ArrowRight size={16} aria-hidden="true" /></button>
           <button type="button" onClick={() => add ? add("policy") : navigate("protection")}><ShieldCheck size={18} aria-hidden="true" />{add ? "Add insurance or takaful" : "View sample cover"}<ArrowRight size={16} aria-hidden="true" /></button>
           <button type="button" onClick={() => add ? add("contact") : navigate("family")}><Users size={18} aria-hidden="true" />{add ? "Add an emergency contact" : "View sample contacts"}<ArrowRight size={16} aria-hidden="true" /></button>

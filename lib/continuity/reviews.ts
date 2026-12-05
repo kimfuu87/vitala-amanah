@@ -38,3 +38,19 @@ export function upcomingReviews({
   const horizon = shiftDate(today, 60);
   return rows.filter(row => row.date && row.date <= horizon).sort((a, b) => a.date.localeCompare(b.date));
 }
+
+export function nextAnnualReview(confirmed: string) {
+  const parsed = new Date(confirmed);
+  if (!Number.isFinite(parsed.getTime())) return "";
+  const date = malaysiaDate(parsed);
+  const [year, month, day] = date.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(year + 1, month, 0)).getUTCDate();
+  return `${year + 1}-${date.slice(5, 7)}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
+}
+
+export function annualReviewStatus(confirmed: string | null | undefined, today = malaysiaDate(), scheduled?: string | null) {
+  const annualDate = confirmed ? nextAnnualReview(confirmed) : "";
+  if (!annualDate) return "Never confirmed";
+  if (annualDate <= today || (scheduled && scheduled <= today)) return "Review due";
+  return "Current";
+}
