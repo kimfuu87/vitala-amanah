@@ -9,9 +9,9 @@ import { AnnualReview, annualReviewCount } from "./annual-review";
 import { CalculatorCentre } from "../calculators/calculator-centre";
 import { ReviewDigest } from "./review-digest";
 import { readableSections, starterProgress } from "@/lib/continuity/pack";
-import { upcomingReviews, type Review } from "@/lib/continuity/reviews";
+import { malaysiaDate, upcomingReviews, type Review } from "@/lib/continuity/reviews";
 import { VitalaGuide } from "./vitala-guide";
-import { ClaimsCentre, Documents, Professionals, type Claim, type DocumentRecord, type Professional } from "./operations";
+import { ClaimsCentre, Documents, OverviewOperationEditor, Professionals, type Claim, type DocumentRecord, type Professional } from "./operations";
 import { ReportsCentre } from "./reports-centre";
 import { PrivacyControls, type Payment, type Privacy } from "./account-controls";
 import { BillingPanel } from "./billing-panel";
@@ -22,6 +22,9 @@ import { SelectField } from "./select-field";
 import { AppearanceSettings } from "../appearance";
 import { WorkspaceShell, selectedWorkspaceView, type View } from "./workspace-shell";
 import { WorkspaceDashboard, type DashboardTask } from "./workspace-dashboard";
+import { WorkspaceTour } from "./workspace-tour";
+import type { OverviewRecord, RecordGroup } from "./overview-records";
+import { closedClaim, inactivePolicy, overviewDeadlines, type Deadline } from "@/lib/continuity/overview";
 
 type Asset = { id:string; name:string; category:string; value:number; liquidity:string; institution:string|null; notes:string|null; household_id?:string|null; family_member_id?:string|null; visibility?:string; address?:string; state?:string; property_type?:string; ownership_percentage?:number; joint_owner?:string; occupancy?:string; rental_income?:number; rental_manager?:string; rental_manager_contact?:string; tenancy_start?:string; tenancy_end?:string; tenancy_agreement_name?:string; tenancy_status?:string; loan_provider?:string; outstanding_loan?:number; monthly_instalment?:number; interest_rate?:number; loan_maturity?:string; maintenance_fee?:number; title_number?:string; tenure?:string; purchase_price?:number; purchase_date?:string };
 type Liability = { id:string; name:string; category:string; balance:number; lender:string|null; monthly_payment:number };
@@ -63,9 +66,26 @@ export default function Home(){
   const [loading,setLoading]=useState(true),[error,setError]=useState(""),[errorTitle,setErrorTitle]=useState("Database setup needed"),[modal,setModal]=useState<string|null>(null),[notice,setNotice]=useState("");
   const [editing,setEditing]=useState<Editing|null>(null);
   const [guideOpen,setGuideOpen]=useState(false);
-  const load=useCallback(async()=>{ setLoading(true); setError(""); const names=["assets","liabilities","policies","contacts","legacy_records","reminders","retirement_profiles"] as const;
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourSeen, setTourSeen] = useState(false);
+  const tourKey = account ? `vitala-workspace-tour-v1:${account.id}` : null;
+  useEffect(() => {
+    if (!tourKey || !profile || loading || error || tourSeen) return;
+    let seen = false;
+    try { seen = localStorage.getItem(tourKey) === "seen"; } catch {}
+    setTourSeen(true);
+    if (!seen && account?.email !== "demo@vitala-amanah.app") setTourOpen(true);
+  }, [tourKey, profile, loading, error, tourSeen, account?.email]);
+
+  function dismissTour() {
+    if (tourKey) {
+      try { localStorage.setItem(tourKey, "seen"); } catch {}
+    }
+    setTourOpen(false);
+  }
+  const load=useCallback(async(quiet = false)=>{ if (!quiet) setLoading(true); setError(""); const names=["assets","liabilities","policies","contacts","legacy_records","reminders","retirement_profiles"] as const;
     const result=await Promise.all([...names.map(n=>db.from(n).select("*").order("created_at" in {} ? "created_at":"id")),db.from("family_packs").select("*"),db.from("claims").select("*").is("deleted_at",null).order("created_at"),db.from("document_records").select("*").is("deleted_at",null).order("created_at"),db.from("professionals").select("*").is("deleted_at",null).order("created_at"),db.from("payment_records").select("*").order("created_at",{ascending:false}),db.from("privacy_preferences").select("*").maybeSingle()]);
-    if(result.slice(0,8).some(item=>item.error)){setErrorTitle("We couldn’t load your workspace");setError("Try again to reconnect to your saved records.");setLoading(false);return;}
+    if(result.slice(0,10).some(item=>item.error)){setErrorTitle("We couldn’t load your workspace");setError("Try again to reconnect to your saved records.");setLoading(false);return;}
     setAssets((result[0].data||[]) as Asset[]);setLiabilities((result[1].data||[]) as Liability[]);setPolicies((result[2].data||[]) as Policy[]);setContacts((result[3].data||[]) as Contact[]);setLegacy((result[4].data||[]) as Legacy[]);setReminders((result[5].data||[]) as Reminder[]);setRetirementProfiles((result[6].data||[]) as RetirementProfile[]);setFamilyPacks((result[7].data||[]) as FamilyPackRecord[]);setClaims((result[8].data||[]) as Claim[]);setDocuments((result[9].data||[]) as DocumentRecord[]);setProfessionals((result[10].data||[]) as Professional[]);setPayments((result[11].data||[]) as Payment[]);setPrivacy((result[12].data||null) as Privacy|null);
     const {data:members}=await db.from("household_members").select("*").is("deleted_at",null).order("created_at");setFamilyMembers((members||[]) as FamilyMember[]);sessionStorage.removeItem("vitala-jwt-clock-retry");setLoading(false);
   },[db]);
@@ -80,16 +100,72 @@ export default function Home(){
     setProfile(p as Profile);
   })},[load,db]);
   async function save(table:string, values:Record<string,unknown>){if(!account){location.href="/login";return}const familyScoped=!['professionals','access_grants'].includes(table),scope=activeScope==="owner"?{}:{family_member_id:activeScope,household_id:profile?.household_id,visibility:'private'};const owned={...values,...(familyScoped?scope:{}),owner_id:account.id,is_demo:account.email==="demo@vitala-amanah.app"};const {error:e}=await db.from(table).insert(owned as never);if(e){setNotice(`Could not save: ${e.message}`);return} await db.from("audit_events").insert({action:"created",entity_type:table,details:{name:values.name||values.title||values.provider},owner_id:account.id,is_demo:owned.is_demo});setModal(null);setNotice("Saved securely to your family organiser.");await load()}
-  async function update(table:string,id:string,values:Record<string,unknown>){if(!account)return;const {error:e}=await db.from(table).update(values).eq("id",id);if(e){setNotice(`Could not update: ${e.message}`);return}await db.from("audit_events").insert({action:"updated",entity_type:table,entity_id:id,details:{fields:Object.keys(values)},owner_id:account.id,is_demo:account.email==="demo@vitala-amanah.app"});setNotice("Changes saved.");await load()}
+  async function update(table:string,id:string,values:Record<string,unknown>){if(!account)return;const {error:e}=await db.from(table).update(values).eq("id",id);if(e){setNotice(`Could not update: ${e.message}`);return}await db.from("audit_events").insert({action:"updated",entity_type:table,entity_id:id,details:{fields:Object.keys(values)},owner_id:account.id,is_demo:account.email==="demo@vitala-amanah.app"});setNotice("Changes saved.");await load(true)}
   async function remove(table:string,id:string){if(!confirm("Delete this record? This removes it from your organiser."))return;await db.from(table).delete().eq("id",id);setNotice("Record deleted.");await load()}
   const inScope=useCallback((record:unknown)=>{const member=(record as {family_member_id?:string|null}).family_member_id||null;return activeScope==="owner"?!member:member===activeScope},[activeScope]);
   const activeAssets=assets.filter(inScope),activeLiabilities=liabilities.filter(inScope),activePolicies=policies.filter(inScope),activeContacts=contacts.filter(inScope),activeLegacy=legacy.filter(inScope),activeReminders=reminders.filter(inScope),activeClaims=claims.filter(inScope),activeDocuments=documents.filter(inScope);
   const retirement=retirementProfiles.find(r=>(r.profile_scope||"owner")===activeScope)||null;
   const familyPack=familyPacks.find(r=>(r.profile_scope||"owner")===activeScope && (r as {owner_id?:string}).owner_id===account?.id)||null;
-  const totals=useMemo(()=>({assets:activeAssets.reduce((a,x)=>a+Number(x.value),0),debts:activeLiabilities.reduce((a,x)=>a+Number(x.balance),0),coverage:activePolicies.reduce((a,x)=>a+Number(x.coverage),0)}),[activeAssets,activeLiabilities,activePolicies]);
+  const totals = {
+    assets: activeAssets.reduce((sum, item) => sum + Number(item.value), 0),
+    debts: activeLiabilities.reduce((sum, item) => sum + Number(item.balance), 0),
+    coverage: activePolicies.filter(item => !inactivePolicy(item.status)).reduce((sum, item) => sum + Number(item.coverage), 0),
+  };
   const packProgress=starterProgress(readableSections(familyPack?.sections));
   const reviews=upcomingReviews({policies:activePolicies,legacy:activeLegacy,pack:familyPack,contacts:activeContacts});
   const annualReviewData = { contacts: activeContacts, policies: activePolicies, documents: activeDocuments };
+  const today = malaysiaDate();
+  const annualCount = view === "home" ? annualReviewCount(annualReviewData) : 0;
+  const liquidAssets = activeAssets.filter(item => item.liquidity?.trim().toLowerCase() === "liquid")
+    .reduce((sum, item) => sum + Number(item.value), 0);
+  const overviewItems: Deadline[] = view === "home" ? [
+    ...reviews.map((item): Deadline => ({
+      key: `review-${item.kind}-${item.key}`, title: item.label, date: item.date,
+      view: item.kind === "policy" ? "protection" : item.kind === "nomination" ? "legacy" : "familyPack",
+    })),
+    ...activeReminders.filter(item => !item.completed).map((item): Deadline => ({
+      key: `reminder-${item.id}`, title: item.title, date: item.due_date, view: "reminders",
+    })),
+    ...activeClaims.filter(item => item.follow_up_date && !closedClaim(item.status)).map((item): Deadline => ({
+      key: `claim-${item.id}`, title: `Follow up on ${item.policy_name}`, date: item.follow_up_date!, view: "claims",
+    })),
+    ...activeDocuments.filter(item => item.expiry_date && !/^archived$/i.test(item.status)).map((item): Deadline => ({
+      key: `document-${item.id}`, title: `Check expiry for ${item.name}`, date: item.expiry_date!, view: "documents",
+    })),
+  ] : [];
+  const deadlines = overviewDeadlines(overviewItems, today);
+
+  function overviewRecord(type: string, record: { id: string }, title: string, detail?: string, value?: string): OverviewRecord {
+    return { id: record.id, title, detail, value, edit: () => setEditing({ type, id: record.id, values: { ...record } }) };
+  }
+
+  const recordedDate = (label: string, value?: string | null) => value && Number.isFinite(Date.parse(value + "T12:00:00+08:00"))
+    ? `${label} ${date(value)}` : undefined;
+  const overviewGroups: RecordGroup[] = view === "home" ? [
+    { id: "assets", title: "Assets", view: "wealth", rows: activeAssets.map(item =>
+      overviewRecord("asset", item, item.name, [item.category, item.liquidity].filter(Boolean).join(" · "), money(item.value))) },
+    { id: "debts", title: "Debts", view: "wealth", rows: activeLiabilities.map(item =>
+      overviewRecord("liability", item, item.name, [item.category, item.monthly_payment ? `${money(item.monthly_payment)} / month` : null].filter(Boolean).join(" · "), money(item.balance))) },
+    { id: "cover", title: "Insurance and takaful", view: "protection", rows: activePolicies.map(item =>
+      overviewRecord("policy", item, item.provider, [item.policy_type, item.status, recordedDate("Renews", item.renewal_date)].filter(Boolean).join(" · "), money(item.coverage))) },
+    { id: "contacts", title: "Family contacts", view: "family", rows: activeContacts.map(item =>
+      overviewRecord("contact", item, item.name, [item.relationship, item.role, item.emergency_access ? "Emergency contact" : null, item.phone || item.email].filter(Boolean).join(" · "))) },
+    { id: "legacy", title: "Legacy and nominations", view: "legacy", rows: activeLegacy.map(item =>
+      overviewRecord("legacy", item, item.title, [item.record_type, item.status, recordedDate("Review", item.review_date)].filter(Boolean).join(" · "))) },
+    { id: "documents", title: "Document locations", view: "documents", rows: activeDocuments.map(item =>
+      overviewRecord("document", item, item.name, [item.category, item.original_location?.trim() || "Location missing", recordedDate("Expires", item.expiry_date)].filter(Boolean).join(" · "))) },
+    { id: "claims", title: "Claims", view: "claims", rows: activeClaims.map(item =>
+      overviewRecord("claim", item, item.policy_name, [item.claim_type, item.status, recordedDate("Follow-up", item.follow_up_date)].filter(Boolean).join(" · "))) },
+    { id: "reminders", title: "Reminders", view: "reminders", rows: activeReminders.map(item =>
+      overviewRecord("reminder", item, item.title, [item.category, item.completed ? "Completed" : recordedDate("Due", item.due_date)].filter(Boolean).join(" · "))) },
+    { id: "retirement", title: "Retirement", view: "retirement", rows: retirement ? [{
+      id: retirement.id, title: `Target retirement age ${retirement.retirement_age}`,
+      detail: `${money(retirement.monthly_spending)} monthly spending assumption`,
+    }] : [] },
+    ...(activeScope === "owner" ? [{ id: "professionals", title: "Professional contacts", view: "professionals" as const,
+      rows: professionals.filter(item => !item.is_directory_demo).map(item =>
+        overviewRecord("professional", item, item.name, [item.category, item.organisation].filter(Boolean).join(" · "))) }] : []),
+  ] : [];
   async function confirmReview(table: string, id: string, values: Record<string, unknown>) {
     if (!account) throw new Error("Sign in to confirm a review.");
     const { data, error } = await db.from(table).update(values).eq("id", id).select("id").single();
@@ -119,12 +195,13 @@ export default function Home(){
     {label:"Prepare your Family Pack",description:"Record who to call, where originals are kept and what to do first.",done:packProgress===100,view:"familyPack",goal:"family_continuity"},
     {label:"Record your assets",description:"Add what you own so you and your family know where to look.",done:activeAssets.length>0,view:"wealth",goal:"organise_assets"},
     {label:"Add a contact for emergencies",description:"Choose someone your family can reach in an emergency.",done:activeContacts.some(contact=>contact.emergency_access),view:"family"},
-    {label:"Review insurance or takaful",description:"Record your policies so your family knows who to contact.",done:activePolicies.some(policy=>!/cancel|terminat|surrender/i.test(policy.status)),view:"protection"},
+    {label:"Review insurance or takaful",description:"Record your policies so your family knows who to contact.",done:activePolicies.some(policy=>!inactivePolicy(policy.status)),view:"protection"},
     {label:"Review your nominations",description:"Record where your nomination instructions are kept and when you last reviewed them.",done:activeLegacy.some(item=>/nomination/i.test(item.record_type)&&item.status!=="Needs review"),view:"legacy"},
     {label:"Plan for retirement",description:"Review your retirement projection and the assumptions behind it.",done:Boolean(retirement),view:"retirement",goal:"retirement"},
   ];
   function go(v:View){
     const url=new URL(location.href);
+    url.hash = "";
     if(v==="home") url.searchParams.delete("view");
     else url.searchParams.set("view",v);
     if(url.href!==location.href) history.pushState(null,"",url);
@@ -140,11 +217,12 @@ export default function Home(){
       }}/>}>
       {notice&&<div className="toast" role="status">{notice}</div>}
       {error?<section className="panel workspace-load-error"><h1>{errorTitle}</h1><p>{error}</p><button className="primary" onClick={()=>load()}>Try again</button></section>:loading?<Loading/>:<>
-        {view==="home"&&<><WorkspaceDashboard name={activeName} plan={profile?.plan} totals={totals} packProgress={packProgress}
-          score={score} reviewCount={reviews.length+annualReviewCount(annualReviewData)+activeReminders.filter(item=>!item.completed).length}
-          tasks={tasks} goal={activeScope==="owner"?profile?.primary_goal:undefined} navigate={go} add={setModal}/>
-          {account&&profile&&!demo&&<FoundingProOffer onClaim={applyTrial} onStatus={updateTrial}/>}
-          {reviews.length>0&&<ReviewDigest reviews={reviews} navigate={navigateReview} calendar={paid}/>}</>}
+        {view==="home"&&<><WorkspaceDashboard key={activeScope} name={activeName} plan={profile?.plan} totals={totals} packProgress={packProgress}
+          score={score} reviewCount={deadlines.length + annualCount} tasks={tasks} goal={activeScope==="owner"?profile?.primary_goal:undefined}
+          navigate={go} add={setModal} tour={() => setTourOpen(true)} groups={overviewGroups}
+          liquidity={{ liquid: liquidAssets, other: totals.assets - liquidAssets }} deadlines={{ items: deadlines, today, annualCount }}
+          annualReviews={<AnnualReview embedded data={annualReviewData} navigate={go} save={confirmReview} />}/>
+          {account&&profile&&!demo&&<FoundingProOffer onClaim={applyTrial} onStatus={updateTrial}/>}</>}
         {view==="wealth"&&<Wealth assets={activeAssets} liabilities={activeLiabilities} totals={totals} add={setModal} edit={setEditing} remove={remove}/>}
         {view==="protection"&&<Protection policies={activePolicies} add={()=>setModal("policy")} edit={setEditing} remove={remove}/>}
         {view==="legacy"&&<LegacyView records={activeLegacy} add={()=>setModal("legacy")} edit={setEditing} remove={remove}/>}
@@ -172,9 +250,11 @@ export default function Home(){
         {view==="reports"&&<ReportsCentre key={activeScope} scope={activeScope} pack={readableSections(familyPack?.sections)} paid={paid}/>}
         {view==="reminders"&&<><AnnualReview key={activeScope} data={annualReviewData} navigate={go} save={confirmReview}/><ReviewDigest reviews={reviews} navigate={navigateReview} calendar={paid}/><Reminders records={activeReminders} add={()=>setModal("reminder")} edit={setEditing} toggle={async(r)=>{await db.from("reminders").update({completed:!r.completed}).eq("id",r.id);await load()}} remove={remove}/></>}
         {view==="billing"&&<>{account&&profile&&!demo&&<FoundingProOffer onClaim={applyTrial} onStatus={updateTrial}/>}<BillingPanel lifetimePlan={lifetimePlan} trialEnd={trialEnd} profile={{...profile,record_count:assets.length+liabilities.length+policies.length+contacts.length+legacy.length+documents.length}} payments={payments}/></>}
-        {view==="settings"&&<><AppearanceSettings/>{familyManager}<PrivacyControls privacy={privacy} save={async data=>{if(!account)return;await db.from("privacy_preferences").upsert({...data,owner_id:account.id,updated_at:new Date().toISOString()});setNotice("Privacy preferences saved.");await load()}} request={async type=>{if(!account)return;const recovery=type==="deletion"?new Date(Date.now()+30*86400000).toISOString():null;await db.from("account_requests").insert({owner_id:account.id,request_type:type,recovery_until:recovery});if(type==="deletion")await db.from("privacy_preferences").upsert({owner_id:account.id,deletion_requested_at:new Date().toISOString(),deletion_cancel_until:recovery});if(type==="deletion_cancel")await db.from("privacy_preferences").upsert({owner_id:account.id,deletion_requested_at:null,deletion_cancel_until:null});setNotice(type==="export"?"Account export requested.":type==="deletion"?"Deletion requested. You have 30 days to cancel.":"Deletion request cancelled.");await load()}}/></>}
+        {view==="settings"&&<><AppearanceSettings/><section className="panel"><h2>Workspace tour</h2><button type="button" className="secondary" onClick={() => setTourOpen(true)}>Replay tour</button></section>{familyManager}<PrivacyControls privacy={privacy} save={async data=>{if(!account)return;await db.from("privacy_preferences").upsert({...data,owner_id:account.id,updated_at:new Date().toISOString()});setNotice("Privacy preferences saved.");await load()}} request={async type=>{if(!account)return;const recovery=type==="deletion"?new Date(Date.now()+30*86400000).toISOString():null;await db.from("account_requests").insert({owner_id:account.id,request_type:type,recovery_until:recovery});if(type==="deletion")await db.from("privacy_preferences").upsert({owner_id:account.id,deletion_requested_at:new Date().toISOString(),deletion_cancel_until:recovery});if(type==="deletion_cancel")await db.from("privacy_preferences").upsert({owner_id:account.id,deletion_requested_at:null,deletion_cancel_until:null});setNotice(type==="export"?"Account export requested.":type==="deletion"?"Deletion requested. You have 30 days to cancel.":"Deletion request cancelled.");await load()}}/></>}
       </>}
-    </WorkspaceShell>{guideOpen&&<VitalaGuide facts={{score,assets:assets.length,liabilities:liabilities.length,policies:policies.length,trusted:contacts.filter(c=>c.emergency_access).length,legacy:legacy.length,packProgress,retirementAge:retirement?.retirement_age}} close={()=>setGuideOpen(false)}/>}<button className="guide-fab" onClick={()=>setGuideOpen(!guideOpen)} aria-expanded={guideOpen}>✧ Vitala Guide</button>{modal==="asset"?<PropertyModal close={()=>setModal(null)} save={save}/>:modal&&<RecordModal type={modal} close={()=>setModal(null)} save={save}/>} {editing&&(editing.type==="asset"?<PropertyModal initial={editing.values} close={()=>setEditing(null)} save={async(t,v)=>{await update(t,editing.id,v);setEditing(null)}}/>:<RecordModal type={editing.type} initial={editing.values} close={()=>setEditing(null)} save={async(t,v)=>{await update(t,editing.id,v);setEditing(null)}}/>)}</>
+    </WorkspaceShell>{tourOpen && <WorkspaceTour dismiss={dismissTour} openPack={() => { dismissTour(); go("familyPack"); }} />}{guideOpen&&<VitalaGuide facts={{score,assets:assets.length,liabilities:liabilities.length,policies:policies.length,trusted:contacts.filter(c=>c.emergency_access).length,legacy:legacy.length,packProgress,retirementAge:retirement?.retirement_age}} close={()=>setGuideOpen(false)}/>}<button className="guide-fab" onClick={()=>setGuideOpen(!guideOpen)} aria-expanded={guideOpen}>✧ Vitala Guide</button>{modal==="asset"?<PropertyModal close={()=>setModal(null)} save={save}/>:modal&&<RecordModal type={modal} close={()=>setModal(null)} save={save}/>} {editing && ((editing.type === "document" || editing.type === "claim" || editing.type === "professional")
+      ? <OverviewOperationEditor type={editing.type} id={editing.id} values={editing.values} close={() => setEditing(null)} save={save} update={update} />
+      : editing.type==="asset"?<PropertyModal initial={editing.values} close={()=>setEditing(null)} save={async(t,v)=>{await update(t,editing.id,v);setEditing(null)}}/>:<RecordModal type={editing.type} initial={editing.values} close={()=>setEditing(null)} save={async(t,v)=>{await update(t,editing.id,v);setEditing(null)}}/>)}</>
 }
 
 function Title({eyebrow,title,copy,action,label="Add record"}:{eyebrow:string;title:string;copy:string;action?:()=>void;label?:string}){return <div className="title-row"><div><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{copy}</p></div>{action&&<button className="primary" onClick={action}>＋ {label}</button>}</div>}

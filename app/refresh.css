@@ -445,3 +445,49 @@ body:has(.workspace-drawer[open]) { overflow: hidden; }
 .onboarding-name { display: grid; gap: .4rem; font-weight: 780; }
 .onboarding-name input { min-height: 44px; width: 100%; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 10px; }
 .onboarding-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+
+.overview-greeting-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
+.overview-jump { display: flex; justify-content: flex-start; }
+#overview-records, #overview-deadlines { scroll-margin-top: 5.75rem; }
+.overview-records { display: grid; gap: .8rem; margin: 0; }
+.overview-search { display: flex; gap: .55rem; flex-wrap: wrap; }
+.overview-search label { flex: 1 1 205px; position: relative; display: flex; min-width: 0; align-items: center; }
+.overview-search label > svg { color: var(--muted); position: absolute; inset-inline-start: .75rem; pointer-events: none; }
+.overview-search input { width: 100%; min-height: 44px; padding-inline-start: 2.25rem; }
+.overview-search-status { color: var(--muted); margin: 0; }
+.overview-record-groups { display: grid; align-items: start; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .55rem; }
+.overview-record-group { min-width: 0; border: 1px solid var(--line); border-radius: .7rem; background: var(--paper); }
+.overview-group-toggle { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: .55rem; align-items: center; width: 100%; min-height: 46px; text-align: left; padding: .55rem .7rem; color: var(--ink); }
+.overview-group-toggle:hover, .overview-deadlines > ul li button:hover { background: var(--subtle); border-radius: .65rem; }
+.overview-group-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.overview-group-toggle[aria-disabled="true"] { cursor: default; }
+.overview-group-body { padding: 0 .72rem .2rem; }
+.overview-group-body p, .overview-deadlines-empty { color: var(--muted); margin: .5rem 0; font-size: .82rem; }
+.overview-group-body ul, .overview-deadlines ul { list-style: none; padding: 0; margin: 0; }
+.overview-group-body li { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .65rem; padding: .55rem 0; border-top: 1px solid var(--line); font-size: .8rem; overflow-wrap: anywhere; }
+.overview-group-body li > div { flex: 1 1 105px; min-width: 0; }
+.overview-group-body li small, .overview-deadlines > ul li small { display: block; color: var(--muted); margin-top: .25rem; }
+.overview-group-body li .link { min-height: 36px; }
+.overview-group-link { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; }
+.overview-deadlines > ul { margin-top: .6rem; }
+.overview-deadlines > ul li { border-bottom: 1px solid var(--line); }
+.overview-deadlines > ul li button { display: flex; justify-content: space-between; align-items: center; gap: .65rem; width: 100%; text-align: left; min-height: 50px; padding: .45rem .15rem; color: var(--ink); font-size: .83rem; overflow-wrap: anywhere; }
+.overview-deadlines > ul li svg { flex: none; color: var(--accent); }
+.overview-deadlines > ul li small.overview-overdue { color: var(--danger); }
+.overview-annual { margin-top: .55rem; }
+.overview-annual > summary { cursor: pointer; min-height: 44px; padding-block: .45rem; font-size: .86rem; font-weight: 750; }
+.overview-annual > summary .pill { margin-inline-start: .25rem; }
+.overview-annual .continuity-actions button, .overview-annual .continuity-list button { width: auto; }
+.overview-annual .continuity-list li { padding: .5rem 0; }
+.workspace-tour { width: min(calc(100% - 1.5rem), 31rem); max-height: calc(100dvh - 1.5rem); padding: 0; border: 1px solid var(--line); border-radius: 17px; background: var(--paper); color: var(--ink); box-shadow: 0 16px 56px #0005; }
+.workspace-tour::backdrop { background: #091710a5; }
+.tour-content { display: grid; gap: .7rem; padding: clamp(1rem, 5vw, 1.65rem); }
+.tour-content h2 { margin: .25rem 0 0; font: 560 2rem/1.08 var(--display); }
+.tour-content p { margin: 0; color: var(--muted); }
+.tour-content .tour-step { color: var(--accent); font-size: .78rem; font-weight: 820; }
+.tour-content progress { width: 100%; height: .45rem; accent-color: var(--accent); }
+.tour-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .45rem; margin-top: .45rem; }
+@media (max-width: 650px) {
+  .overview-record-groups { grid-template-columns: 1fr; }
+  .overview-greeting-actions { justify-content: flex-start; }
+}

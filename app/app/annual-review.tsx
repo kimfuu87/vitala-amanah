@@ -35,7 +35,8 @@ export function annualReviewCount(data: ReviewData) {
     item.needsLocation || annualReviewStatus(item.confirmed, today, item.scheduled) !== "Current").length;
 }
 
-export function AnnualReview({ data, navigate, save }: {
+export function AnnualReview({ data, navigate, save, embedded = false }: {
+  embedded?: boolean;
   data: ReviewData; navigate: (view: View) => void;
   save: (table: string, id: string, values: Record<string, unknown>) => Promise<void>;
 }) {
@@ -60,8 +61,8 @@ export function AnnualReview({ data, navigate, save }: {
     }
   }
 
-  return <section className="panel continuity-panel" aria-labelledby="annual-review-title">
-    <div><h2 id="annual-review-title">Annual reviews</h2>
+  return <section className={embedded ? "continuity-panel" : "panel continuity-panel"} aria-label="Annual reviews">
+    <div>{!embedded && <h2>Annual reviews</h2>}
       <p>Confirm each record once you’ve checked it. Update any details that have changed before marking it current.</p></div>
     {reviewCategories(data).map(category => {
       const current = category.items.filter(item =>

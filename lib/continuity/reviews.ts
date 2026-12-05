@@ -23,7 +23,7 @@ export function upcomingReviews({
 }): Review[] {
   const rows: Review[] = [];
   for (const policy of policies) {
-    if (policy.renewal_date && !/cancel|terminat|surrender/i.test(policy.status)) {
+    if (policy.renewal_date && !/cancel|terminat|surrender|lapsed|expired/i.test(policy.status)) {
       rows.push({ key: policy.id, label: `Review ${policy.provider} renewal`, date: policy.renewal_date, kind: "policy" });
     }
   }

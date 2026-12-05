@@ -23,3 +23,16 @@ function SearchTools({query,setQuery,value,setValue,options}:{query:string;setQu
 function CardActions({edit,remove}:{edit:()=>void;remove:()=>void}){return <div className="card-actions"><button className="secondary" onClick={edit}>Edit</button><button className="delete" onClick={remove}>×</button></div>}
 const fieldChoices:Record<string,string[]>={claim_type:["Death","Medical","Critical illness","Disability","Accident","Property","Motor"],claim_status:["Preparing","Submitted","Pending documents","Under review","Approved","Declined","Closed"],document_status:["Recorded","Verified","Needs review","Expired","Archived"],document_category:["Identity","Property","Insurance / takaful","Legacy","Tax","Business","Medical","Education"],information_source:["Owner entered","Professional","Insurer / takaful operator","Employer","Government record"],linked_record_type:["Asset","Policy","Liability","Legacy record","Family member"],professional_category:["Estate lawyer","Syariah / hibah specialist","Licensed financial planner","Insurance / takaful adviser","Trustee","Tax agent","Accountant","Company secretary","Property valuer"]};
 function DataModal({title,table,id,fields,defaults={},initial={},close,save,update}:{title:string;table:string;id?:string;fields:[string,string,string?][];defaults?:Record<string,unknown>;initial?:Record<string,unknown>;close:()=>void;save:Save;update?:Update}){async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();const data={...defaults,...Object.fromEntries(new FormData(e.currentTarget))};if(id&&update)await update(table,id,data);else await save(table,data);close()}return <div className="modal-wrap"><form className="modal" onSubmit={submit}><div className="panel-head"><h2>{title}</h2><button type="button" className="close" onClick={close}>×</button></div>{fields.map(([name,label,type])=>{const optionKey=name==="category"&&table==="professionals"?"professional_category":name==="category"&&table==="document_records"?"document_category":name==="status"&&table==="document_records"?"document_status":name==="status"&&table==="claims"?"claim_status":name;return fieldChoices[optionKey]?<SelectField key={name} name={name} label={label} options={fieldChoices[optionKey]} initial={String(initial[name]??"")} required={["category","claim_type","status"].includes(name)}/>:<label key={name}>{label}<input name={name} type={type||"text"} defaultValue={String(initial[name]??"")} required={["name","covered_person","policy_name"].includes(name)}/></label>})}<div className="modal-actions"><button type="button" className="secondary" onClick={close}>Cancel</button><button className="primary">{id?"Save changes":"Save"}</button></div></form></div>}
+
+
+const overviewEditors = {
+  document: { table: "document_records", title: "Edit document metadata", fields: documentFields },
+  claim: { table: "claims", title: "Edit claim", fields: claimFields },
+  professional: { table: "professionals", title: "Edit professional contact", fields: professionalFields },
+};
+
+export function OverviewOperationEditor({ type, id, values, close, save, update }: {
+  type: keyof typeof overviewEditors; id: string; values: Record<string, unknown>; close: () => void; save: Save; update: Update;
+}) {
+  return <DataModal {...overviewEditors[type]} id={id} initial={values} close={close} save={save} update={update} />;
+}

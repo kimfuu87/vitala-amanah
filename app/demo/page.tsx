@@ -6,6 +6,7 @@ import { WorkspaceDashboard, type DashboardTask } from "../app/workspace-dashboa
 import { useState } from "react";
 import { starterFields, starterProgress, type PackKey, type PackSections } from "@/lib/continuity/pack";
 import { CalculatorCentre } from "../calculators/calculator-centre";
+import type { RecordGroup } from "../app/overview-records";
 import { PackContents } from "../app/family-pack";
 
 const sample: PackSections = {
@@ -32,6 +33,23 @@ const samplePages: Partial<Record<View, { title: string; rows: [string,string][]
   retirement: {title:"Retirement", rows:[["Target retirement age","60"],["Monthly spending assumption","RM 4,200"]]},
 };
 
+const recordGroups: RecordGroup[] = [
+  { id: "assets", title: "Assets", view: "wealth", rows: samplePages.wealth!.rows.slice(0,3)
+    .map(([title, value]) => ({ id: title, title, value })) },
+  { id: "debts", title: "Debts", view: "wealth", rows: [{ id: "home-loan", title: "Home loan", value: "RM 240,000" }] },
+  { id: "contacts", title: "Family contacts", view: "family", rows: samplePages.family!.rows
+    .map(([title, detail]) => ({ id: title, title, detail })) },
+  { id: "cover", title: "Insurance and takaful", view: "protection", rows: [
+    { id: "takaful", title: "Family takaful", value: "RM 500,000", detail: "Renewal review due next month" },
+  ] },
+  { id: "legacy", title: "Legacy and nominations", view: "legacy", rows: [
+    { id: "nomination", title: "KWSP nomination", detail: "Review due" },
+  ] },
+  { id: "retirement", title: "Retirement", view: "retirement", rows: [
+    { id: "retirement-plan", title: "Target retirement age 60", detail: "RM 4,200 monthly spending assumption" },
+  ] },
+];
+
 export default function HandoverDemo() {
   const [view, setView] = useState<View>("home");
   function navigate(next: View) { setView(next); window.scrollTo(0,0); }
@@ -45,7 +63,7 @@ export default function HandoverDemo() {
   const packProgress=starterProgress(draft);
   return <WorkspaceShell sample view={view} navigate={navigate}>
     {view==="home" && <WorkspaceDashboard sample name="Nadia" totals={{assets:745000,debts:240000,coverage:500000}}
-      score={packProgress===100?85:75} packProgress={packProgress} reviewCount={2} tasks={tasks.map(task=>task.view==="familyPack"?{...task,done:packProgress===100}:task)} navigate={navigate}/>}
+      score={packProgress===100?85:75} packProgress={packProgress} reviewCount={2} groups={recordGroups} tasks={tasks.map(task=>task.view==="familyPack"?{...task,done:packProgress===100}:task)} navigate={navigate}/>}
     {view==="calculators" && <CalculatorCentre />}
     {page && <section className="panel continuity-panel demo-data-panel">
       <h1>{page.title}</h1><p>Sample records</p>
