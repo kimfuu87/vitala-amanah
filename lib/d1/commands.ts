@@ -2,7 +2,7 @@ import { availability, claimTrial, applyStripe, expireAccess, trialStatus } from
 import { adminCommand } from "./admin-operations";
 import { runContinuity } from "./continuity";
 import { database, type Actor } from "./runtime";
-import { hasLifetimePro, ownerAdmin } from "./owner";
+import { lifetimeOwnerPlan, ownerAdmin } from "./owner";
 import { queryWorkspace, WorkspaceError } from "./store";
 import type { Command, Result } from "./query";
 
@@ -16,7 +16,7 @@ export async function execute(command: Command, actor: Actor | null, internal = 
     if(command.kind==="table"){
       if(command.table==="admin_roles"){
         if(command.action!=="select")throw new WorkspaceError("Invalid owner role operation.");
-        return {data:await ownerAdmin(db,actor)?{role:"owner",lifetime_pro:await hasLifetimePro(db,actor.id)}:null,error:null};
+        return {data:await ownerAdmin(db,actor)?{role:"owner",lifetime_plan:await lifetimeOwnerPlan(db,actor.id)}:null,error:null};
       }
       return {data:await queryWorkspace(db,actor,command,internal),error:null};
     }

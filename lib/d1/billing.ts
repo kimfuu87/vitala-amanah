@@ -35,10 +35,10 @@ export function reconcile(db: Database, owner: string, now: string) {
   return db.prepare(`WITH current_plan AS (
     SELECT plan,billing_cycle,current_period_end,grace_period_ends_at FROM subscriptions
     WHERE owner_id=? AND ((status IN ('active','trialing') AND current_period_end>?) OR grace_period_ends_at>?
-      OR (id='owner-lifetime-pro-'||owner_id AND plan='pro' AND status='active' AND current_period_end IS NULL AND stripe_customer_id IS NULL))
-    ORDER BY CASE WHEN id LIKE 'admin-grant-%' THEN 0
-      WHEN stripe_customer_id IS NOT NULL AND plan='family' THEN 1
-      WHEN id='owner-lifetime-pro-'||owner_id THEN 2 WHEN stripe_customer_id IS NOT NULL THEN 3 ELSE 4 END,
+      OR (id='owner-lifetime-'||plan||'-'||owner_id AND plan IN ('pro','family') AND status='active' AND current_period_end IS NULL AND stripe_customer_id IS NULL))
+    ORDER BY CASE WHEN id='owner-lifetime-family-'||owner_id THEN 0 WHEN id LIKE 'admin-grant-%' THEN 1
+      WHEN stripe_customer_id IS NOT NULL AND plan='family' THEN 2
+      WHEN id='owner-lifetime-pro-'||owner_id THEN 3 WHEN stripe_customer_id IS NOT NULL THEN 4 ELSE 5 END,
       current_period_end DESC LIMIT 1
   )
   UPDATE profiles SET plan=COALESCE((SELECT plan FROM current_plan),'free'),
