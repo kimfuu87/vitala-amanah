@@ -19,7 +19,7 @@ const rows = [
   ["Shared checklists", "—", "—", "Assign tasks and test a handover"],
 ] as const;
 
-export function BillingPanel({ profile, payments, trialEnd }: { profile: BillingProfile | null; payments: Payment[]; trialEnd?: string | null }) {
+export function BillingPanel({ profile, payments, trialEnd, lifetimePro = false }: { profile: BillingProfile | null; payments: Payment[]; trialEnd?: string | null; lifetimePro?: boolean }) {
   const [cycle, setCycle] = useState<"monthly" | "annual">("annual");
   const [compare, setCompare] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -53,11 +53,11 @@ export function BillingPanel({ profile, payments, trialEnd }: { profile: Billing
 
   return <>
     <div className="title-row"><div><span className="eyebrow">BILLING</span><h1>Your plan and usage</h1><p>Choose a plan, manage renewal and download provider receipts.</p></div></div>
-    <section className="panel billing-current"><div><span className="pill">{profile?.plan || "free"}</span><h2>Current plan</h2><p>{trialEnd && trialEnd === profile?.renewal_date ? `Complimentary access through ${trialEnd}` : `Renewal ${profile?.renewal_date || "not scheduled"}`}</p>{profile?.stripe_customer_id && <button className="secondary" disabled={busy} onClick={() => billing("/api/stripe/portal")}>Manage subscription</button>}</div><div className="usage-grid"><div><small>Records</small><b>{profile?.record_count || 0}</b></div><div><small>Grace period</small><b>{profile?.grace_period_ends_at ? `Until ${profile.grace_period_ends_at.slice(0, 10)}` : "Not active"}</b></div></div></section>
+    <section className="panel billing-current"><div><span className="pill">{profile?.plan || "free"}</span><h2>Current plan</h2><p>{lifetimePro ? "Lifetime Pro for the owner. No Pro renewal or charge." : trialEnd && trialEnd === profile?.renewal_date ? `Complimentary access through ${trialEnd}` : `Renewal ${profile?.renewal_date || "not scheduled"}`}</p>{profile?.stripe_customer_id && <button className="secondary" disabled={busy} onClick={() => billing("/api/stripe/portal")}>Manage subscription</button>}</div><div className="usage-grid"><div><small>Records</small><b>{profile?.record_count || 0}</b></div><div><small>Grace period</small><b>{profile?.grace_period_ends_at ? `Until ${profile.grace_period_ends_at.slice(0, 10)}` : "Not active"}</b></div></div></section>
     <div className="billing-cycle" role="group" aria-label="Billing period"><button className={cycle === "monthly" ? "active" : ""} onClick={() => setCycle("monthly")}>Monthly</button><button className={cycle === "annual" ? "active" : ""} onClick={() => setCycle("annual")}>Annual</button></div>
     <div className="pricing-grid">
       <Plan name="Free" price="RM0" copy="Starter organiser and printable Family Pack" compare={() => setCompare(true)} />
-      <Plan name="Pro" price={price("pro")} note={offers?.pro[cycle].founding ? "Founding annual offer" : undefined} copy="Full individual planning and professional review reports" busy={busy} action={offers?.pro[cycle].enabled ? () => billing("/api/stripe/checkout", { plan: "pro", cycle }) : undefined} compare={() => setCompare(true)} />
+      <Plan name="Pro" price={lifetimePro ? "Included for life" : price("pro")} note={!lifetimePro && offers?.pro[cycle].founding ? "Founding annual offer" : undefined} copy="Full individual planning and professional review reports" busy={busy} action={!lifetimePro && offers?.pro[cycle].enabled ? () => billing("/api/stripe/checkout", { plan: "pro", cycle }) : undefined} compare={() => setCompare(true)} />
       <Plan name="Family" price={price("family")} note={offers?.family[cycle].founding ? "Founding annual offer" : undefined} copy="Verified sharing, dependants, shared tasks and a handover test" busy={busy} action={offers?.family[cycle].enabled ? () => billing("/api/stripe/checkout", { plan: "family", cycle }) : undefined} compare={() => setCompare(true)} />
     </div>
     {offers && (!offers.pro[cycle].enabled || !offers.family[cycle].enabled) && <p>Checkout for some plans is currently unavailable.</p>}

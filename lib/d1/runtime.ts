@@ -29,7 +29,3 @@ export async function sessionActor(): Promise<Actor | null> {
   if (!session || !user?.id?.startsWith("google:") || !user.email) return null;
   return { id: user.id, email: user.email.trim().toLowerCase(), user_metadata: { full_name: user.name || undefined }, email_confirmed_at: session.expires };
 }
-
-export function ownerAdmin(actor: Actor | null) {
-  return Boolean(actor?.email && actor.email === process.env.VITALA_OWNER_EMAIL?.trim().toLowerCase());
-}

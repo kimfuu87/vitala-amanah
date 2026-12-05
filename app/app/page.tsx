@@ -36,6 +36,7 @@ export default function Home(){
   const db=useMemo(()=>createClient(),[]); const [view,setView]=useState<View>("home");
   const [account,setAccount]=useState<{id:string;email?:string}|null>(null);
   const [isAdmin,setIsAdmin]=useState(false);
+  const [lifetimePro,setLifetimePro]=useState(false);
   const [profile,setProfile]=useState<Profile|null>(null);
   const [trialEnd,setTrialEnd]=useState<string|null>(null);
   const updateTrial = useCallback((trial:{ends_on:string;status:string}|null) => {
@@ -71,6 +72,7 @@ export default function Home(){
     setAccount(data.user);
     const [{data:p,error:profileError},{data:admin}]=await Promise.all([db.from("profiles").select("*").eq("id",data.user.id).maybeSingle(),db.from("admin_roles").select("role").eq("user_id",data.user.id).maybeSingle()]);
     setIsAdmin(Boolean(admin));
+    setLifetimePro(admin?.lifetime_pro === true);
     if(profileError){setErrorTitle("We couldn’t load your workspace");setError("Try again to reconnect to your saved records.");return}
     if(!p?.onboarding_complete||!p.full_name?.trim()){location.replace("/onboarding");return}
     setProfile(p as Profile);
@@ -154,7 +156,7 @@ export default function Home(){
         {view==="guide"&&<VitalaGuide embedded navigate={destination=>go(destination)} facts={{score,assets:activeAssets.length,liabilities:activeLiabilities.length,policies:activePolicies.length,trusted:activeContacts.filter(c=>c.emergency_access).length,legacy:activeLegacy.length,packProgress,retirementAge:retirement?.retirement_age}}/>}
         {view==="reports"&&<ReportsCentre key={activeScope} scope={activeScope} pack={readableSections(familyPack?.sections)} paid={paid}/>}
         {view==="reminders"&&<><ReviewDigest reviews={reviews} navigate={navigateReview} calendar={paid}/><Reminders records={activeReminders} add={()=>setModal("reminder")} edit={setEditing} toggle={async(r)=>{await db.from("reminders").update({completed:!r.completed}).eq("id",r.id);await load()}} remove={remove}/></>}
-        {view==="billing"&&<>{account&&profile&&!demo&&<FoundingProOffer onClaim={applyTrial} onStatus={updateTrial}/>}<BillingPanel trialEnd={trialEnd} profile={{...profile,record_count:assets.length+liabilities.length+policies.length+contacts.length+legacy.length+documents.length}} payments={payments}/></>}
+        {view==="billing"&&<>{account&&profile&&!demo&&<FoundingProOffer onClaim={applyTrial} onStatus={updateTrial}/>}<BillingPanel lifetimePro={lifetimePro} trialEnd={trialEnd} profile={{...profile,record_count:assets.length+liabilities.length+policies.length+contacts.length+legacy.length+documents.length}} payments={payments}/></>}
         {view==="settings"&&<><AppearanceSettings/>{familyManager}<PrivacyControls privacy={privacy} save={async data=>{if(!account)return;await db.from("privacy_preferences").upsert({...data,owner_id:account.id,updated_at:new Date().toISOString()});setNotice("Privacy preferences saved.");await load()}} request={async type=>{if(!account)return;const recovery=type==="deletion"?new Date(Date.now()+30*86400000).toISOString():null;await db.from("account_requests").insert({owner_id:account.id,request_type:type,recovery_until:recovery});if(type==="deletion")await db.from("privacy_preferences").upsert({owner_id:account.id,deletion_requested_at:new Date().toISOString(),deletion_cancel_until:recovery});if(type==="deletion_cancel")await db.from("privacy_preferences").upsert({owner_id:account.id,deletion_requested_at:null,deletion_cancel_until:null});setNotice(type==="export"?"Account export requested.":type==="deletion"?"Deletion requested. You have 30 days to cancel.":"Deletion request cancelled.");await load()}}/></>}
       </>}
     </WorkspaceShell>{guideOpen&&<VitalaGuide facts={{score,assets:assets.length,liabilities:liabilities.length,policies:policies.length,trusted:contacts.filter(c=>c.emergency_access).length,legacy:legacy.length,packProgress,retirementAge:retirement?.retirement_age}} close={()=>setGuideOpen(false)}/>}<button className="guide-fab" onClick={()=>setGuideOpen(!guideOpen)} aria-expanded={guideOpen}>✧ Vitala Guide</button>{modal==="asset"?<PropertyModal close={()=>setModal(null)} save={save}/>:modal&&<RecordModal type={modal} close={()=>setModal(null)} save={save}/>} {editing&&(editing.type==="asset"?<PropertyModal initial={editing.values} close={()=>setEditing(null)} save={async(t,v)=>{await update(t,editing.id,v);setEditing(null)}}/>:<RecordModal type={editing.type} initial={editing.values} close={()=>setEditing(null)} save={async(t,v)=>{await update(t,editing.id,v);setEditing(null)}}/>)}</>

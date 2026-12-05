@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/d1/server";
+import { hasLifetimePro } from "@/lib/d1/owner";
+import { database } from "@/lib/d1/runtime";
 import { createCheckoutSession, stripe, stripeAccountOptions } from "@/lib/stripe";
 import { NextResponse } from "next/server";
 import { billingOffers, getCheckoutPrice, isBillingCycle, isPaidPlan } from "@/lib/billing/plans";
@@ -24,6 +26,9 @@ export async function POST(request: Request) {
     const body = (await request.json()) as { plan?: unknown; cycle?: unknown };
     if (!isPaidPlan(body.plan) || !isBillingCycle(body.cycle)) {
       return NextResponse.json({ error: "Choose a valid plan and billing period." }, { status: 400 });
+    }
+    if (body.plan === "pro" && await hasLifetimePro(await database(), user.id)) {
+      return NextResponse.json({ error: "Your account already includes lifetime Pro." }, { status: 409 });
     }
     const { priceId, amountSen } = getCheckoutPrice(body.plan, body.cycle);
     if (!billingOffers()[body.plan][body.cycle].enabled || !priceId) {

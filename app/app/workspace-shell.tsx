@@ -95,7 +95,7 @@ export function WorkspaceShell({
   function footer() {
     return <div className="workspace-account">
       {accountEmail && <span title={accountEmail}>{accountEmail}</span>}
-      {isAdmin && <Link href="/admin" title="Owner admin"><LayoutGrid size={18} aria-hidden="true" /><span>Owner admin</span></Link>}
+      {isAdmin && <Link href="/admin" title="Owner dashboard"><LayoutGrid size={18} aria-hidden="true" /><span>Owner dashboard</span></Link>}
       {accountEmail ? <button type="button" onClick={() => { drawer.current?.close(); signOut?.(); }} title="Sign out" aria-label="Sign out">
         <LogOut size={18} aria-hidden="true" /><span>Sign out</span></button> : <Link href="/login" title="Sign in"><LogOut size={18} aria-hidden="true" /><span>Sign in</span></Link>}
     </div>;

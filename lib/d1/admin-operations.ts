@@ -1,15 +1,18 @@
-import { ownerAdmin, type Actor, type Database } from "./runtime";
+import type { Actor, Database } from "./runtime";
+import { ownerAdmin } from "./owner";
+import { BILLING_PLANS, FOUNDING_PLANS, billingOffers, isBillingCycle, isPaidPlan } from "@/lib/billing/plans";
 import { reconcile } from "./billing";
 import { WorkspaceError } from "./store";
 
 export async function adminCommand(db:Database,actor:Actor,name:string,args:Record<string,unknown>){
-  if(!ownerAdmin(actor))throw new WorkspaceError("Owner access required.");
+  if(!(await ownerAdmin(db,actor)))throw new WorkspaceError("Owner access required.","403");
   const now=new Date().toISOString();
   if(name==="admin_package_grants_data")return (await db.prepare(`SELECT g.*,p.email FROM admin_package_grants g
     JOIN profiles p ON p.id=g.owner_id ORDER BY g.created_at DESC LIMIT 200`).all()).results;
   if(name==="admin_operations_dashboard"){
     const search="%"+String(args.search_text??"").trim().slice(0,100)+"%";
-    const [users,payments,subscriptions,feedback,requests,professionals,actions,metrics]=await Promise.all([
+    const last30 = new Date(Date.now()-30*86400000).toISOString();
+    const [users,payments,subscriptions,feedback,requests,professionals,actions,metrics,monthly,recurring]=await Promise.all([
       db.prepare(`SELECT id,email,full_name,plan,billing_cycle,account_type,created_at,1 AS email_verified,renewal_date,grace_period_ends_at,
         storage_used_bytes,(SELECT COUNT(*) FROM assets WHERE owner_id=profiles.id)+(SELECT COUNT(*) FROM liabilities WHERE owner_id=profiles.id) AS record_count,
         (SELECT COUNT(*) FROM household_members WHERE managed_by=profiles.id AND deleted_at IS NULL) AS household_members,
@@ -26,7 +29,9 @@ export async function adminCommand(db:Database,actor:Actor,name:string,args:Reco
       db.prepare(`SELECT (SELECT COUNT(*) FROM profiles) AS users,(SELECT COUNT(*) FROM profiles WHERE created_at>=?) AS new_users_30d,
         (SELECT COUNT(*) FROM profiles WHERE plan='free') AS free_users,(SELECT COUNT(*) FROM profiles WHERE plan='pro') AS pro_users,
         (SELECT COUNT(*) FROM profiles WHERE plan='family') AS family_users,(SELECT COUNT(*) FROM subscriptions WHERE status IN ('active','trialing')) AS active_subscriptions,
-        (SELECT COALESCE(SUM(amount_sen),0) FROM payment_records WHERE status='paid') AS collected_sen,
+        (SELECT COALESCE(SUM(amount_sen),0) FROM payment_records WHERE status='paid' AND LOWER(currency)='myr') AS collected_sen,
+        (SELECT COUNT(*) FROM payment_records WHERE status='paid' AND amount_sen>0 AND LOWER(currency)='myr') AS paid_orders,
+        (SELECT COALESCE(SUM(amount_sen),0) FROM payment_records WHERE status='paid' AND LOWER(currency)='myr' AND COALESCE(paid_at,created_at)>=?) AS collected_30d_sen,
         (SELECT COUNT(*) FROM payment_records WHERE status='failed') AS failed_payments,
         (SELECT COALESCE(SUM(amount_sen),0) FROM payment_records WHERE status='failed') AS failed_amount_sen,
         (SELECT COUNT(*) FROM launch_offer_claims WHERE status='active' AND ends_at>?) AS active_trials,
@@ -34,11 +39,24 @@ export async function adminCommand(db:Database,actor:Actor,name:string,args:Reco
         (SELECT COUNT(*) FROM report_events) AS reports_generated,(SELECT COUNT(*) FROM feedback_submissions) AS feedback_received,
         (SELECT COUNT(*) FROM account_requests WHERE status='requested') AS open_requests,
         ((SELECT COUNT(*) FROM assets)+(SELECT COUNT(*) FROM liabilities)) AS records,0 AS storage_bytes,0 AS professional_applications`).bind(
-          new Date(Date.now()-30*86400000).toISOString(),now,now,new Date(Date.now()+14*86400000).toISOString()).first(),
+          last30,last30,now,now,new Date(Date.now()+14*86400000).toISOString()).first(),
+      db.prepare(`SELECT strftime('%Y-%m',COALESCE(paid_at,created_at),'+8 hours') AS month,
+        SUM(amount_sen) AS collected_sen,COUNT(*) AS payments FROM payment_records
+        WHERE status='paid' AND amount_sen>0 AND LOWER(currency)='myr'
+          AND strftime('%Y-%m',COALESCE(paid_at,created_at),'+8 hours')>=strftime('%Y-%m',?,'+8 hours','start of month','-5 months')
+        GROUP BY month ORDER BY month`).bind(now).all(),
+      db.prepare("SELECT DISTINCT owner_id,plan,billing_cycle,price_id FROM subscriptions WHERE status='active' AND stripe_customer_id IS NOT NULL AND current_period_end>?").bind(now).all(),
     ]);
-    const priced=subscriptions.results.filter(row=>row.status==="active"&&row.stripe_customer_id);
-    const mrr_sen=priced.reduce((sum,row)=>sum+(row.plan==="family"?(row.billing_cycle==="annual"?39900/12:3990):(row.billing_cycle==="annual"?19900/12:1990)),0);
-    return {generated_at:now,metrics:{...metrics,mrr_sen},users:users.results,payments:payments.results,subscriptions:subscriptions.results,
+    const mrr_sen=recurring.results.reduce((sum,row)=>{
+      if(!isPaidPlan(row.plan)||!isBillingCycle(row.billing_cycle)||!row.price_id)return sum;
+      const standard=BILLING_PLANS[row.plan][row.billing_cycle],founding=FOUNDING_PLANS[row.plan];
+      if(row.billing_cycle==="annual"&&row.price_id===process.env[founding.env])return sum+founding.amountSen/12;
+      return row.price_id===process.env[standard.env]?sum+standard.amountSen/(row.billing_cycle==="annual"?12:1):sum;
+    },0);
+    const checkout=Object.values(billingOffers()).some(plan=>Object.values(plan).some(offer=>offer.enabled));
+    return {generated_at:now,metrics:{...metrics,mrr_sen:Math.round(mrr_sen),paid_subscribers:new Set(recurring.results.map(row=>row.owner_id)).size},
+      checkout, stripe_test_mode:/^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY??""), monthly:monthly.results,
+      users:users.results,payments:payments.results,subscriptions:subscriptions.results,
       feedback:feedback.results,requests:requests.results,professionals:professionals.results,actions:actions.results};
   }
   const audit=(action:string,type:string,id:string,previous:string|null,next:string|null)=>db.prepare(`INSERT INTO admin_action_events(admin_id,action,target_type,target_id,previous_status,new_status)
