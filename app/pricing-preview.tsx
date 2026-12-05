@@ -12,7 +12,7 @@ const plans = [
   { id: "family", label: "Family", description: "Prepare and share a plan together.", items: ["Verified, revocable sharing", "Up to five managed dependants", "Shared checklists and handover test"] },
 ] as const;
 
-export function PricingPreview({ offers }: { offers: Offers }) {
+export function PricingPreview({ offers, canSignIn }: { offers: Offers; canSignIn: boolean }) {
   const [cycle, setCycle] = useState<"annual" | "monthly">("annual");
 
   return <section id="pricing" className="marketing-section site-pricing" aria-labelledby="pricing-title">
@@ -31,9 +31,9 @@ export function PricingPreview({ offers }: { offers: Offers }) {
           {quote && <span>/{cycle === "annual" ? "year" : "month"}</span>}</div>
         <small>{quote?.founding ? "Founding annual price" : quote && !quote.enabled ? "Online checkout pending" : ""}</small>
         <ul>{plan.items.map(item => <li key={item}><Check size={17} aria-hidden="true" />{item}</li>)}</ul>
-        <Link className={plan.id === "family" ? "public-primary" : "public-secondary"} href="/login?mode=signup">
+        {canSignIn && <Link className={plan.id === "family" ? "public-primary" : "public-secondary"} href="/login?mode=signup">
           {plan.id === "free" ? "Get started" : `Explore ${plan.label}`}<ArrowRight size={16} aria-hidden="true" />
-        </Link>
+        </Link>}
       </article>;
     })}</div>
     <p className="site-pricing-note">Optional assisted setup is RM149 per session.</p>

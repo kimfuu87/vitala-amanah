@@ -1,3 +1,4 @@
+import { googleSignInConfigured } from "@/lib/auth-availability";
 import { requestOrigin } from "@/lib/d1/origin";
 import { execute } from "@/lib/d1/commands";
 import { sessionActor } from "@/lib/d1/runtime";
@@ -16,7 +17,7 @@ export async function POST(request:Request){
   if(command.kind==="rpc"&&(typeof command.operation!=="string"||!command.payload||typeof command.payload!=="object"||Array.isArray(command.payload)))
     return json(denied("400","Invalid action."),400);
   const publicRead=command.kind==="rpc"&&command.operation==="founding_pro_availability";
-  if(publicRead&&!(process.env.AUTH_SECRET&&process.env.AUTH_GOOGLE_ID&&process.env.AUTH_GOOGLE_SECRET))
+  if(publicRead&&!googleSignInConfigured())
     return json(denied("503","Claims open when Google sign-in is configured."),503);
   const actor=publicRead?null:await sessionActor();
   if(command.kind==="identity")return json({data:actor,error:null});

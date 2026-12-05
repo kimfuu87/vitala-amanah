@@ -15,17 +15,18 @@ function places(status: Availability) {
     : `${status.remaining} of ${status.capacity} places remaining`;
 }
 
-export function PublicFoundingProOffer() {
+export function PublicFoundingProOffer({ canSignIn }: { canSignIn: boolean }) {
   const [status, setStatus] = useState<Availability | null>(null);
 
   useEffect(() => {
+    if (!canSignIn) return;
     let active = true;
     const db = createClient();
     void db.rpc("founding_pro_availability").then(({ data, error }) => {
       if (active && !error && data) setStatus(data as Availability);
     });
     return () => { active = false; };
-  }, []);
+  }, [canSignIn]);
 
   return <section className="public-section founding-pro-offer" aria-labelledby="founding-pro-title">
     <div><h2 id="founding-pro-title">Six months of Pro, free</h2>

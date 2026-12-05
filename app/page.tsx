@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Check, ClipboardCheck, FileCheck2, FolderHeart, Landmark, ShieldCheck, Users } from "lucide-react";
+import { googleSignInConfigured } from "@/lib/auth-availability";
 import { billingOffers } from "@/lib/billing/plans";
 import { PublicFoundingProOffer } from "./app/founding-pro-offer";
 import { ThemeSwitch } from "./appearance";
@@ -14,6 +15,13 @@ const features = [
   { icon: Users, title: "Share with the right people", text: "Choose which sections each trusted person can open, and revoke access when you need to." },
 ];
 
+const safeguards = [
+  { icon: ShieldCheck, title: "Private records", text: "The server checks who owns a record before it can be viewed or changed." },
+  { icon: Users, title: "Invitations for the right person", text: "You choose which Family Pack sections to share. Only the invited Google account can accept the single-use link." },
+  { icon: ClipboardCheck, title: "Access you can review and revoke", text: "Set an expiry, see when a pack was opened and revoke access from your workspace." },
+  { icon: FileCheck2, title: "Original documents stay with you", text: "Record where to find your originals. File uploads are disabled." },
+];
+
 const faqs = [
   ["What can I put in a Family Pack?", "Add the people to call, where originals are kept, and any first steps you want your family to follow. You can download it as a PDF."],
   ["Can my family see all my records?", "Family plan invitations open only the sections you choose. You can check when a recipient opened a pack, set an expiry and revoke access."],
@@ -23,12 +31,14 @@ const faqs = [
 ];
 
 export default function PublicHome() {
+  const canSignIn = googleSignInConfigured();
+
   return <main className="public-site marketing">
     <header className="marketing-nav">
       <div className="marketing-nav-inner"><Brand />
-        <nav aria-label="Main navigation"><a href="#features">How it works</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
+        <nav aria-label="Main navigation"><a href="#features">How it works</a><a href="#security">Security &amp; privacy</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
         <div className="marketing-actions"><ThemeSwitch /><Link className="text-link" href="/login">Sign in</Link>
-          <Link className="public-primary nav-signup" href="/login?mode=signup">Start free</Link></div>
+          {canSignIn && <Link className="public-primary nav-signup" href="/login?mode=signup">Start free</Link>}</div>
       </div>
     </header>
     <section className="marketing-hero marketing-section" aria-labelledby="marketing-title">
@@ -36,9 +46,14 @@ export default function PublicHome() {
         <span className="marketing-kicker"><span aria-hidden="true" /> A family organiser built for Malaysia</span>
         <h1 id="marketing-title">Get organised.<br /><em>Make it easier for family.</em></h1>
         <p>Keep your wealth records, protection details and family instructions in one place, so the people you trust know where to start.</p>
-        <div className="marketing-cta"><Link className="public-primary" href="/login?mode=signup">Start free <ArrowRight size={18} aria-hidden="true" /></Link>
-          <Link className="public-secondary" href="/demo">Explore the demo <ArrowUpRight size={17} aria-hidden="true" /></Link></div>
-        <div className="marketing-reassurance"><Check size={16} aria-hidden="true" />No card to get started <span aria-hidden="true">·</span> Free Family Pack PDF</div>
+        <div className="marketing-cta">
+          {canSignIn && <Link className="public-primary" href="/login?mode=signup">Start free <ArrowRight size={18} aria-hidden="true" /></Link>}
+          <Link className={canSignIn ? "public-secondary" : "public-primary"} href="/demo">Explore the demo <ArrowUpRight size={17} aria-hidden="true" /></Link>
+          {!canSignIn && <a className="public-secondary" href="#security">Security &amp; privacy</a>}
+        </div>
+        <div className="marketing-reassurance">
+          {canSignIn ? <><Check size={16} aria-hidden="true" />No card to get started <span aria-hidden="true">·</span> Free Family Pack PDF</> : "Google sign-in and registration are pending"}
+        </div>
       </div>
       <div className="marketing-art" aria-label="Sample Family Pack showing two of three essentials ready">
         <div className="marketing-art-pattern" aria-hidden="true" />
@@ -53,27 +68,34 @@ export default function PublicHome() {
         </div>
       </div>
     </section>
-    <PublicFoundingProOffer />
+    <PublicFoundingProOffer canSignIn={canSignIn} />
     <section id="features" className="marketing-section marketing-features">
       <div className="marketing-heading"><div><h2>Ready for everyday life<br /> and the unexpected</h2>
         <p>Build your plan as you go, then share the essentials with family.</p></div></div>
       <div className="marketing-feature-grid">{features.map(({icon: Icon,title,text}) => <article key={title}>
         <span className="feature-icon"><Icon size={24} strokeWidth={1.7} aria-hidden="true" /></span><h3>{title}</h3><p>{text}</p></article>)}</div>
     </section>
-    <section className="marketing-section marketing-safety" id="security">
-      <div><h2>Share only what’s needed.</h2><p>Your own records stay in your workspace. Family invitations are tied to the recipient’s email, and you can review access or revoke it at any time.</p></div>
-      <ul><li><ShieldCheck size={20} aria-hidden="true" /> Email-verified recipient access</li>
-        <li><FileCheck2 size={20} aria-hidden="true" /> Preview the sections you share</li>
-        <li><ClipboardCheck size={20} aria-hidden="true" /> See when a pack was opened</li></ul>
+    <section className="marketing-section marketing-safety" id="security" aria-labelledby="security-title">
+      <div><h2 id="security-title">Security &amp; privacy</h2>
+        <p>Amanah uses HTTPS and keeps account records separate. Family sharing gives each recipient access to the sections you choose.</p>
+        {!canSignIn && <p className="marketing-security-status">The demo uses sample records. Private workspaces and Family Pack invitations open after Google sign-in is set up.</p>}
+      </div>
+      <ul>{safeguards.map(({ icon: Icon, title, text }) => <li key={title}>
+        <Icon size={21} aria-hidden="true" /><div><h3>{title}</h3><p>{text}</p></div>
+      </li>)}</ul>
+      <details className="marketing-security-checks">
+        <summary>How we check these safeguards</summary>
+        <p>We tested that one account cannot read another account’s records, that the wrong Google account cannot accept an invitation, and that revoked links lose access. We also checked the app’s software dependencies for known security issues and applied the available fixes.</p>
+      </details>
     </section>
-    <PricingPreview offers={billingOffers()} />
+    <PricingPreview offers={billingOffers()} canSignIn={canSignIn} />
     <section id="faq" className="marketing-section marketing-faq">
       <div><h2>Frequently asked<br />questions</h2><p>About your pack, privacy and access.</p></div>
       <div>{faqs.map(([question,answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div>
     </section>
     <footer className="marketing-footer">
       <div className="marketing-footer-inner"><div><Brand /><p>Your family organiser for wealth, protection and practical plans.</p></div>
-        <nav aria-label="Footer navigation"><Link href="/demo">Explore demo</Link><a href="#pricing">Pricing</a><a href="#security">Privacy and access</a>
+        <nav aria-label="Footer navigation"><Link href="/demo">Explore demo</Link><a href="#pricing">Pricing</a><a href="#security">Security &amp; privacy</a>
           <a href="mailto:hello@vitala-amanah.app">Contact</a></nav><small>© {new Date().getFullYear()} Vitala Amanah.</small></div>
     </footer>
   </main>;
